@@ -1,0 +1,144 @@
+# HANDOFF.md — Cycle
+
+Read this file first, then read `DESIGN.md` in full before touching any UI.
+Snapshot of 11 Nov 2026. **Only the design exists. No code has been written, compiled or run.**
+
+---
+
+## 1. Project goal
+
+A private iPhone app to track subscriptions (streaming, software, gym, insurance and so on): what is paid, when it renews, and how much it costs per month and per year. It is for one person in Italy, for personal use, installed by sideloading. It is not for the App Store.
+
+"Cycle" is a **working name**. The display name and repo name can change later (availability not checked).
+
+What the approved design shows (see `DESIGN.md` for every screen):
+- **Home:** totals (monthly, yearly, number of subscriptions, renewals coming up), search, filter and sort, and a list of subscriptions with a renewal progress bar.
+- **Calendario:** month view with renewal days marked.
+- **Statistiche:** period picker (month / 3 months / 12 months), four totals, trend chart, split by category.
+- **Pagamenti:** history of past and upcoming payments.
+- **Dettaglio / Nuovo / Modifica:** one subscription, and the form to add or change it.
+- **Impostazioni:** appearance (Automatico / Chiaro / Scuro, accent colour), language, default currency, reminders, data export/import, version.
+
+Defaults: euros. **UI language Italian by default, English switchable.** No accounts, no email, no analytics. All data stays on the phone.
+
+---
+
+## 2. Key decisions and why
+
+### Platform and delivery (same workflow as Scoot)
+- **Native SwiftUI + SwiftData, iOS 17+, iPhone only, portrait, fully local.** No backend, no accounts.
+- **The user has no Mac.** Builds run on a GitHub Actions macOS runner. XcodeGen generates the Xcode project from `project.yml`, and the workflow produces an **unsigned .ipa**. Scoot's workflow had to use `macos-15-intel` because the arm64 runners were unavailable; start from Scoot's `.github/workflows/build.yml`.
+- **Install with Signulous.** Certificates can be revoked and the app reinstalled, so data can be lost: plan an in-app backup (export/import) early.
+- **Claude cannot compile Swift in its sandbox.** Every build is checked by the GitHub Actions run; the user pastes back the red error lines (or the `build-log` artifact) and Claude fixes them.
+- **The repo is private.** Private repos get fewer free macOS build minutes than public ones. Keep an eye on usage; if minutes run out, the options are making the repo public (it holds no personal data or secrets) or waiting for the monthly reset.
+- **Android is deferred.** SwiftUI cannot be reused for Android. Do not spend time on it.
+
+### Design (locked in `DESIGN.md`)
+- **Light, flat, calm.** No cards, shadows, gradients or blurs. Thin lines and white space.
+- **Serif (New York) for headings and money, SF Pro for the rest.** Sizes only 11, 13, 15, 17, 22, 28, 32.
+- **Accent: Bosco green `#2F7A55`** by default, user-changeable (six presets). It gets brighter in dark mode by a fixed rule.
+- **Dark mode is an option** in Impostazioni → Aspetto (Automatico / Chiaro / Scuro). **Default is Chiaro.**
+- **8-pt spacing scale**, radii 24 / 16 / 8 / 4, **no red anywhere** (status = icon + word).
+- The layout was inspired by three screenshots of an example subscription app the user liked, not copied. It is deliberately different from Scoot's layout.
+
+### Name
+- Several name lists were rejected. "Cycle" is a placeholder the user likes for now.
+
+---
+
+## 3. Tech stack and architecture (proposed, not built)
+
+- Swift 5 mode, SwiftUI, **SwiftData**, **Swift Charts**, UserNotifications.
+- **XcodeGen** (`project.yml`), **GitHub Actions**, unsigned .ipa.
+- Deployment target **iOS 17.0**. Proposed bundle id `com.personal.cycle` (not final).
+- No third-party packages. System fonts only.
+
+Proposed folder structure (mirrors Scoot):
+
+```
+Cycle/
+  App/        CycleApp.swift
+  Design/     Theme.swift      colour tokens (light/dark), accent presets, fonts, spacing, radius, components
+  Models/     Models.swift     Subscription, Payment, Category (SwiftData)
+  Services/   Format, Loc, Stats, Notifier, Backup
+  Views/      Root, Home, Calendar, Stats, Payments, Detail, Form, Settings, Shared
+  Resources/  Assets.xcassets, Localizable.xcstrings
+```
+
+How things should connect (carried over from Scoot, to confirm when writing):
+- **Accent** from `@AppStorage("accent")` and **appearance** from `@AppStorage("appearance")`, injected once at the app entry. Views never hard-code colours.
+- **Language** from `@AppStorage("language")` ("it" or "en"). Italian text is the localisation key; `Localizable.xcstrings` holds English.
+- **Money and dates** use the system formatters with the chosen locale. Amounts: serif, monospaced digits, one line.
+
+---
+
+## 4. DESIGN.md
+
+**`DESIGN.md` at the project root is the single source of truth for every design element.** It is already in the repo. Follow it exactly. Do not change it, and do not deviate from it in code, without the user's explicit approval. If a screen needs something it does not define, propose the addition first.
+
+Three things in it were my own proposals, not seen in the preview: the Nero accent in dark mode (uses the light ink colour), which actions vibrate, and the wording of the empty states. Ask the user to confirm them.
+
+The interactive preview ("Cycle – anteprima del design (bozza 7)") is a private artifact in the original chat. It is a reference; `DESIGN.md` wins on any conflict.
+
+---
+
+## 5. Status
+
+| Item | State |
+|---|---|
+| `DESIGN.md` | written, in the repo |
+| Everything else | **not started** |
+
+---
+
+## 6. Next steps (exact order)
+
+1. Add `HANDOFF.md`, `CHANGELOG.md` and a short `README.md` (this file).
+2. Add `project.yml`, `.github/workflows/build.yml` (based on Scoot's) and `.gitignore`.
+3. **Build a tiny skeleton first** (app entry + `Theme.swift` + an empty Home) and get one green build and an install. Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors.
+4. Decide the data model with the user (what a subscription stores: name, amount, currency, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
+5. Build the screens one at a time in this order: Home, Nuovo/Modifica, Dettaglio, Calendario, Pagamenti, Statistiche, Impostazioni. Build and test after each.
+6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`.
+7. Test on the phone, then consider anything deferred.
+
+---
+
+## 7. Open questions for the user
+
+- Confirm the three proposals in `DESIGN.md` (section 4 above).
+- Final name, display name and bundle id.
+- Which currencies are needed (euro only, or several)?
+- How should payments be recorded: automatically from each subscription's schedule, or entered by hand, or both?
+- Free trials: needed in the first version?
+- Backup format (JSON like Scoot?).
+
+---
+
+## 8. User preferences and working conventions
+
+- **The user does not know programming.** Explain simply, no jargon.
+- **Plan first, then build.** Show designs and get approval before code. The design is locked.
+- **Ask before any change to GitHub** (push, new file, edit, delete). Reading is fine without asking. Claude changes the repo directly through the GitHub connection, never by sending zip files.
+- **Short answers**, at most one question at a time, lead with the answer.
+- **Work in English.** The app itself is Italian first, English switchable.
+- **Previews and pages go on a dark page background** (the user uses Claude in dark mode).
+- **Verify facts; flag uncertainty.** Say plainly what is checked and what is a guess.
+- **Do not start extra features.** List ideas as "later".
+- **Code style:** small SwiftUI views; use tokens, never literals; sizes only from the allowed list; spacing only on the 8-pt scale; avoid force-unwraps and long expressions (the compiler cannot be run here).
+
+---
+
+## 9. Setup and run instructions
+
+1. Claude commits files to the private repo `roberto-64/cycle` (after the user's OK each time).
+2. The **Build IPA** workflow runs on every push (and can be started by hand in the Actions tab).
+3. On success, download the `Cycle-ipa` artifact, unzip it, upload the .ipa to Signulous and install it on the iPhone.
+4. On failure, send Claude the red error lines or the `build-log` artifact.
+
+Note: the `.github` folder is skipped when uploading through the GitHub website. Claude pushing through the connection should avoid that problem, but it is **untested** for this repo: if the workflow file will not push, the user creates it by hand.
+
+---
+
+## 10. Environment variables
+
+**None.** No keys, tokens or secrets. Do not add any.
