@@ -17,9 +17,9 @@ What the approved design shows (see `DESIGN.md` for every screen):
 - **Statistiche:** period picker (month / 3 months / 12 months), four totals, trend chart, split by category.
 - **Pagamenti:** history of past and upcoming payments.
 - **Dettaglio / Nuovo / Modifica:** one subscription, and the form to add or change it.
-- **Impostazioni:** appearance (Automatico / Chiaro / Scuro, accent colour), language, default currency, reminders, data export/import, version.
+- **Impostazioni:** appearance (Automatico / Chiaro / Scuro, accent colour), language, reminders, data export/import, version.
 
-Defaults: euros. **UI language Italian by default, English switchable.** No accounts, no email, no analytics. All data stays on the phone.
+Defaults: euros (the only currency). **UI language Italian by default, English switchable.** No accounts, no email, no analytics. All data stays on the phone.
 
 ---
 
@@ -41,6 +41,12 @@ Defaults: euros. **UI language Italian by default, English switchable.** No acco
 - **8-pt spacing scale**, radii 24 / 16 / 8 / 4, **no red anywhere** (status = icon + word).
 - The layout was inspired by three screenshots of an example subscription app the user liked, not copied. It is deliberately different from Scoot's layout.
 
+### Product decisions
+- **Currency: euros only** (decided 11 Nov 2026). No currency field, no exchange rate, no currency setting. Dollars were considered first and dropped to keep things simple; they can be added later (each subscription would then get its own currency, and totals would convert with a rate).
+- **Payments are confirmed by hand** (decided 11 Nov 2026). Each renewal shows up as "to confirm" and the user taps to mark it paid. *Rejected:* fully automatic payments, automatic with editing. Still to settle: how unconfirmed renewals show in Pagamenti and Statistiche, and what happens to ones left unconfirmed for a long time.
+- **Free trials are in the first version** (decided 11 Nov 2026): a subscription can be marked as a trial with an end date; it shows a "Prova" tag, costs nothing until it ends, and a reminder warns before the first charge.
+- **Categories are user-editable** (decided 11 Nov 2026). Starting list: Streaming, Musica, Software, Cloud, Giochi, Notizie, Salute e sport, Casa, Assicurazioni, Altro. In Settings the user can add, rename and remove categories. Each subscription has exactly one. Deleting a category moves its subscriptions to "Altro" (which cannot be deleted). Category icons: thin SF Symbol line icons, no tiles or colour (user picked this over emoji and coloured tiles).
+
 ### Name
 - Several name lists were rejected. "Cycle" is a placeholder the user likes for now.
 
@@ -59,7 +65,7 @@ Proposed folder structure (mirrors Scoot):
 Cycle/
   App/        CycleApp.swift
   Design/     Theme.swift      colour tokens (light/dark), accent presets, fonts, spacing, radius, components
-  Models/     Models.swift     Subscription, Payment, Category (SwiftData)
+  Models/     Models.swift     Subscription, Payment, Category (SwiftData)  [written]
   Services/   Format, Loc, Stats, Notifier, Backup
   Views/      Root, Home, Calendar, Stats, Payments, Detail, Form, Settings, Shared
   Resources/  Assets.xcassets, Localizable.xcstrings
@@ -93,7 +99,10 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (all zero), empty state. No list, search or tab bar yet |
 | `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
 | `Cycle/Resources/Assets.xcassets` | AppIcon (split arrow ring: big green arc with arrowhead plus plum, blue and orange pieces, dark background, soft shadow baked in; user-approved composition), AccentColor |
-| Everything else (models, other screens, reminders, backup, `Localizable.xcstrings`) | **not started** |
+| `Cycle/Models/Models.swift` | written, **not compiled**: `Subscription` (amount in cents, cycle = every N day/week/month/year, trial, pause, reminder, notes, category), `Payment` (due date, amount, paid or to confirm), `Category` (name, SF Symbol, fallback flag) |
+| `Cycle/Services/CategoryStore.swift` | written, **not compiled**: starting categories, first-run seeding, delete-moves-to-Altro |
+| `CycleApp.swift`, `HomeView.swift` | now create the data store and seed categories on first launch |
+| Everything else (other screens, reminders, backup, `Localizable.xcstrings`) | **not started** |
 
 No `Localizable.xcstrings` yet, so English shows Italian text for now.
 
@@ -104,10 +113,13 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 1. ~~Add `HANDOFF.md`, `CHANGELOG.md`, `README.md`.~~ Done.
 2. ~~Add `project.yml`, the build workflow and `.gitignore`.~~ Done.
 3. **Get the skeleton to a green build and install it** (written, waiting for the first build). Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors. Check on the phone: light and dark colours, accent change, Home layout.
-4. Decide the data model with the user (what a subscription stores: name, amount, currency, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
+4. Decide the data model with the user (what a subscription stores: name, amount, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
 5. Build the screens one at a time in this order: Home, Nuovo/Modifica, Dettaglio, Calendario, Pagamenti, Statistiche, Impostazioni. Build and test after each.
 6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`.
 7. Test on the phone, then consider anything deferred.
+
+**Small to-dos (ride along with the next push, no build just for them):**
+- App icon re-centred (the whole outline, arrowhead included, is centred; was sitting too high). The new `icon.png` is already in the working copy, not yet pushed. Add a CHANGELOG line when it goes in.
 
 ---
 
@@ -115,10 +127,7 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 
 - Confirm the three proposals in `DESIGN.md` (section 4 above).
 - Final name, display name and bundle id.
-- Which currencies are needed (euro only, or several)?
-- How should payments be recorded: automatically from each subscription's schedule, or entered by hand, or both?
-- Free trials: needed in the first version?
-- Backup format (JSON like Scoot?).
+- Backup format: proposed JSON export/import like Scoot (not yet confirmed; low stakes).
 
 ---
 

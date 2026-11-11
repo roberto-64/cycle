@@ -177,12 +177,12 @@ No other radii.
 - Payment history for this subscription below the facts.
 
 ### Nuovo / Modifica
-- Sheet. Title in serif 22. Fields as flat rows with thin lines: Nome, Importo, Valuta, Ciclo (mensile / annuale / personalizzato), Prima data, Categoria, Metodo di pagamento, Promemoria, Note.
+- Sheet. Title in serif 22. Fields as flat rows with thin lines: Nome, Importo, Ciclo (mensile / annuale / personalizzato), Prima data, Categoria, Metodo di pagamento, Promemoria, Note.
 - Primary button "Salva" (full width pill, accent), disabled until Nome and Importo are valid.
 - Field label 13 `mut`, value 15 `ink`. Labels and values use their own colours; never let a section style override them.
 
 ### Impostazioni
-- Sections as flat rows: **Aspetto** (Tema: Automatico/Chiaro/Scuro; Colore principale), **Lingua** (Italiano / English), **Valuta predefinita**, **Promemoria** (default time, days before), **Dati** (Esporta, Importa), **Informazioni** (version).
+- Sections as flat rows: **Aspetto** (Tema: Automatico/Chiaro/Scuro; Colore principale), **Lingua** (Italiano / English), **Promemoria** (default time, days before), **Categorie**, **Dati** (Esporta, Importa), **Informazioni** (version).
 - Row icons never touch the separators (16 gap).
 
 ### Stati vuoti
@@ -218,6 +218,14 @@ See Empty states.
 - One icon per meaning, used everywhere the same:
   home `house`, calendar `calendar`, stats `chart.xyaxis.line`, payments `creditcard`, add `plus`, search `magnifyingglass`, filter `line.3.horizontal.decrease`, sort `arrow.up.arrow.down`, settings `gearshape`, profile `person`, pause `pause.circle`, delete `trash`, edit `pencil`, renewal `arrow.triangle.2.circlepath`.
 - Icon colour follows the text it sits next to (`ink` or `mut`); accent only for the active tab and the +.
+
+## Categories
+
+- Each subscription has exactly one category. Starting list (name, icon): Streaming `play.rectangle`, Musica `music.note`, Software `laptopcomputer`, Cloud `cloud`, Giochi `gamecontroller`, Notizie `newspaper`, Salute e sport `heart`, Casa `house`, Assicurazioni `checkmark.shield`, Altro `ellipsis`.
+- Icons are the same thin line icons as everywhere else (SF Symbols, regular weight, `ink`), no tiles, no colour. Decided by the user on 11 Nov 2026 after seeing an example of the plain line style.
+- Categories are editable in Impostazioni → Categorie: add, rename, change icon, delete. Own categories pick their icon from a grid of SF Symbols.
+- "Altro" cannot be deleted. Deleting any other category moves its subscriptions to "Altro".
+- Rows in the Categorie screen: icon (24) · name (15) with 16 between, 56 high, thin line between rows.
 
 ## Empty states
 

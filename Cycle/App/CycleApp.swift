@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct CycleApp: App {
@@ -21,5 +22,6 @@ struct CycleApp: App {
                 .tint(Accents.preset(accentID).color)
                 .preferredColorScheme(scheme)
         }
+        .modelContainer(for: [Subscription.self, Payment.self, Category.self])
     }
 }

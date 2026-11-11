@@ -1,9 +1,11 @@
 import SwiftUI
+import SwiftData
 
 /// Skeleton of the Home screen: header, the four totals, and the empty state.
 /// Real data, search, the list and the tab bar come in later steps.
 struct HomeView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.modelContext) private var modelContext
     @AppStorage("userName") private var userName = ""
     @State private var showSettings = false
 
@@ -21,6 +23,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+        }
+        .task {
+            CategoryStore.seedIfNeeded(modelContext)
         }
     }
 
