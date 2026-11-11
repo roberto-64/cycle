@@ -3,6 +3,7 @@
 Every upload to the phone bumps `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` and adds an entry here. Newest first.
 
 ## Unreleased
+- 2026-11-11 (build 0.1 (2)): **storage fix.** The database is now `Cycle.store` in Cycle's own private folder. Until now it was SwiftData's default `default.store` in the App Group folder Signulous shares between all sideloaded apps, the same file Scoot used: opening Cycle converted it and wiped Scoot's data, and opening Scoot wiped Cycle's. Cycle starts empty after this build. Also: Settings/the system now see the real version (Info.plist takes `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`).
 - 2026-11-11: project started. `DESIGN.md` added (locked design: light, flat, serif, Bosco green, dark mode as an option in Settings). No code yet.
 - 2026-11-11: added `project.yml` (version 0.1, build 1, bundle id `com.personal.cycle`), the manual Build IPA workflow, `.gitignore` and `README.md`.
 - 2026-11-11: first skeleton app (version 0.1, build 1): theme tokens, Home layout with empty state, and a Settings sheet with Tema and Colore principale. Build workflow now runs on every push. Not yet compiled.
