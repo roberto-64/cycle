@@ -103,12 +103,20 @@ extension EnvironmentValues {
 // Allowed sizes: 11, 13, 15, 17, 22, 28, 32.
 
 enum AppFont {
+    /// The preview uses serif at bold (700).
     static func serif(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .medium, design: .serif)
+        .system(size: size, weight: .bold, design: .serif)
     }
 
     static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .default)
+    }
+}
+
+extension Text {
+    /// Heading / money style from the preview: serif, bold, letter-spacing -0.01 em.
+    func serif(_ size: CGFloat) -> Text {
+        self.font(AppFont.serif(size)).tracking(-size * 0.01)
     }
 }
 

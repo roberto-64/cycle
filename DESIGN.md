@@ -18,22 +18,22 @@ The approved visual reference is the design preview "Cycle – anteprima del des
 
 | Use | Font | Notes |
 |---|---|---|
-| Headings, big numbers, amounts | **New York** (system serif) | `.font(.system(.title, design: .serif))` |
+| Headings, big numbers, amounts | **New York** (system serif), **bold (700)**, letter-spacing −0.01 em | `.font(.system(size:, weight: .bold, design: .serif))` + `.tracking(-size × 0.01)` |
 | Labels, body, buttons, tab bar | **SF Pro** (system) | default |
 
 Type sizes (pt): **11, 13, 15, 17, 22, 28, 32**. No other sizes.
 
 | Size | Use |
 |---|---|
-| 11 | tab bar labels, tiny captions, eyebrow text (uppercase, tracked) |
-| 13 | secondary text, dates, tags |
+| 11 | tab bar labels, chart axis labels, tiny captions |
+| 13 | secondary text, eyebrow line, dates, tags, tile labels |
 | 15 | body, list row names |
 | 17 | row amounts, buttons, section titles |
 | 22 | stat tile numbers, detail headings |
-| 28 | screen titles |
-| 32 | the one hero number on a screen (e.g. monthly total) |
+| 28 | big tile numbers on Home, section hero text |
+| 32 | screen titles and greeting ("Ciao, Roberto", "Calendario"), the amount on the detail screen |
 
-Numbers use `.monospacedDigit()` so columns do not jitter. Amounts never wrap: `.lineLimit(1)` and `.minimumScaleFactor(0.8)`.
+Numbers use `.monospacedDigit()` (tabular, lining figures) so columns do not jitter. Amounts never wrap: `.lineLimit(1)` and `.minimumScaleFactor(0.8)`.
 
 ## Palette (light, default)
 
@@ -144,8 +144,9 @@ No other radii.
 ## Screens
 
 ### Home
-- Top: eyebrow (uppercase 11, `mut`) with the user's name, then the greeting title (serif 28). The profile chip (icon only) sits at the right and never pushes the title to a second line.
-- **2×2 totals grid, flat:** Totale mensile, Totale annuo, Abbonamenti (count), Rinnovi in arrivo (count). Each tile: small icon + label (13, `mut`), number (serif 22/32). Tiles are separated only by thin lines (a cross), no boxes. Left-column tiles have 16 right padding.
+- Top: eyebrow (13, `mut`, sentence case): profile name · today's date ("Personale · mercoledì 11 novembre"), 8 below it the greeting title (serif 32, "Ciao, Roberto"). The profile button is **icon only, accent colour, no background or border**, at the right; it never pushes the title to a second line.
+- Under the header, an optional status line (15, semibold, accent colour), e.g. "2 in arrivo" with a small icon. Hidden when there is nothing to say.
+- **2×2 totals grid, flat**, in this order: Rinnovi in arrivo (count), Abbonamenti (count), Totale mensile, Totale annuo. Each tile: label on the left (13, `mut`) and a 24 pt icon on the right (`mut`), then 16 below, the number (serif 28). The number of "Rinnovi in arrivo" is in the accent colour, the others in `ink`. Tiles are separated only by thin lines (a cross), no boxes: 24 below the header, a line above and below each row, and a line between the two columns. Left tiles have 16 right padding, right tiles 16 left padding.
 - **Search row:** search field (24 radius pill) + filter button + sort button. The field must be able to shrink (`minWidth: 0` equivalent) so the buttons never get cut off.
 - **Subscription rows:** logo tile (16 radius, 40×40, coloured initial or logo), name (15), category/period tag (13, `mut`), amount at the right (serif 17) with the next renewal ("tra 5 giorni") under it (13, `mut`), and a thin **renewal progress bar** (4 radius, accent on `tag` track) showing how far the current period has run.
 - **Default sort: Data** (next renewal first). Other sorts: Nome A–Z, Prezzo, Categoria.

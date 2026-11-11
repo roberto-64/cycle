@@ -4,9 +4,21 @@ import SwiftUI
 /// so the light and dark colours can be checked on the phone.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.appAccent) private var accent
     @AppStorage("appearance") private var appearance = "light"
     @AppStorage("accent") private var accentID = "forest"
+    @AppStorage("userName") private var userName = ""
+
+    /// Read straight from the stored choice, so the sheet updates at once.
+    private var accent: AccentPreset { Accents.preset(accentID) }
+
+    /// A sheet does not always follow the app's theme live, so it applies it itself.
+    private var scheme: ColorScheme? {
+        switch appearance {
+        case "dark": return .dark
+        case "auto": return nil
+        default: return .light
+        }
+    }
 
     private struct ModeOption: Identifiable {
         let id: String
@@ -26,7 +38,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: Space.s3) {
                     HStack {
                         Text("Impostazioni")
-                            .font(AppFont.serif(22))
+                            .serif(22)
                             .foregroundStyle(Theme.ink)
                         Spacer()
                         Button("Chiudi") {
@@ -35,6 +47,20 @@ struct SettingsView: View {
                         .font(AppFont.sans(15))
                         .foregroundStyle(Theme.ink)
                     }
+
+                    VStack(alignment: .leading, spacing: Space.s1) {
+                        Text("Nome")
+                            .font(AppFont.sans(13))
+                            .foregroundStyle(Theme.mut)
+                        TextField("Il tuo nome", text: $userName)
+                            .font(AppFont.sans(15))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, Space.s2)
+                            .frame(height: 48)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+                    }
+
+                    Hairline()
 
                     VStack(alignment: .leading, spacing: Space.s1) {
                         Text("Tema")
@@ -62,7 +88,10 @@ struct SettingsView: View {
                 }
                 .padding(Space.s2)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .tint(accent.color)
+        .preferredColorScheme(scheme)
     }
 
     private func modeChip(_ mode: ModeOption) -> some View {

@@ -92,7 +92,7 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | `Cycle/App/CycleApp.swift` | written, **not compiled**: reads `accent` and `appearance`, applies them |
 | `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (all zero), empty state. No list, search or tab bar yet |
 | `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
-| `Cycle/Resources/Assets.xcassets` | AppIcon (placeholder: white circular arrow on Bosco green), AccentColor |
+| `Cycle/Resources/Assets.xcassets` | AppIcon (split arrow ring: big green arc with arrowhead plus plum, blue and orange pieces, dark background, soft shadow baked in; user-approved composition), AccentColor |
 | Everything else (models, other screens, reminders, backup, `Localizable.xcstrings`) | **not started** |
 
 No `Localizable.xcstrings` yet, so English shows Italian text for now.

@@ -3,6 +3,8 @@ import SwiftUI
 /// Skeleton of the Home screen: header, the four totals, and the empty state.
 /// Real data, search, the list and the tab bar come in later steps.
 struct HomeView: View {
+    @Environment(\.appAccent) private var accent
+    @AppStorage("userName") private var userName = ""
     @State private var showSettings = false
 
     var body: some View {
@@ -24,15 +26,22 @@ struct HomeView: View {
 
     // MARK: Header
 
+    private var greeting: String {
+        userName.isEmpty ? "Ciao" : "Ciao, \(userName)"
+    }
+
+    private var dateText: String {
+        Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: Space.s0) {
-                Text("CYCLE")
-                    .font(AppFont.sans(11, .semibold))
-                    .tracking(1)
+        HStack(alignment: .center, spacing: Space.s2) {
+            VStack(alignment: .leading, spacing: Space.s1) {
+                Text("Personale · " + dateText)
+                    .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
-                Text("Ciao")
-                    .font(AppFont.serif(28))
+                Text(greeting)
+                    .serif(32)
                     .foregroundStyle(Theme.ink)
             }
             Spacer()
@@ -42,15 +51,13 @@ struct HomeView: View {
             } label: {
                 Image(systemName: "person")
                     .font(AppFont.sans(17))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.tag, in: Circle())
+                    .foregroundStyle(accent.color)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Impostazioni")
         }
         .padding(.top, Space.s2)
-        .padding(.bottom, Space.s3)
     }
 
     // MARK: Totals (2 x 2, flat, separated by thin lines only)
@@ -59,37 +66,42 @@ struct HomeView: View {
         VStack(spacing: 0) {
             Hairline()
             HStack(spacing: 0) {
-                tile(icon: "calendar", label: "Totale mensile", value: "€ 0,00")
+                tile(icon: "clock", label: "Rinnovi in arrivo", value: "0", highlight: true)
                     .padding(.trailing, Space.s2)
                 Rectangle().fill(Theme.line).frame(width: 1)
-                tile(icon: "chart.xyaxis.line", label: "Totale annuo", value: "€ 0,00")
+                tile(icon: "square.stack", label: "Abbonamenti", value: "0", highlight: false)
                     .padding(.leading, Space.s2)
             }
             Hairline()
             HStack(spacing: 0) {
-                tile(icon: "square.stack", label: "Abbonamenti", value: "0")
+                tile(icon: "calendar", label: "Totale mensile", value: "€ 0,00", highlight: false)
                     .padding(.trailing, Space.s2)
                 Rectangle().fill(Theme.line).frame(width: 1)
-                tile(icon: "clock", label: "Rinnovi in arrivo", value: "0")
+                tile(icon: "chart.xyaxis.line", label: "Totale annuo", value: "€ 0,00", highlight: false)
                     .padding(.leading, Space.s2)
             }
             Hairline()
         }
+        .padding(.top, Space.s3)
     }
 
-    private func tile(icon: String, label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.s1) {
-            HStack(spacing: Space.s1) {
-                Image(systemName: icon)
-                    .font(AppFont.sans(13))
+    /// Label on the left, icon on the right (24 pt box), big serif number below.
+    private func tile(icon: String, label: String, value: String, highlight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            HStack(alignment: .top, spacing: Space.s1) {
                 Text(LocalizedStringKey(label))
                     .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+                Spacer(minLength: 0)
+                Image(systemName: icon)
+                    .font(AppFont.sans(17))
+                    .foregroundStyle(Theme.mut)
+                    .frame(width: 24, height: 24)
             }
-            .foregroundStyle(Theme.mut)
             Text(value)
-                .font(AppFont.serif(22))
+                .serif(28)
                 .monospacedDigit()
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(highlight ? accent.color : Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -105,7 +117,7 @@ struct HomeView: View {
                 .font(.system(size: 44, weight: .regular))
                 .foregroundStyle(Theme.mut)
             Text("Nessun abbonamento")
-                .font(AppFont.serif(22))
+                .serif(22)
                 .foregroundStyle(Theme.ink)
             Text("Aggiungi il primo per vedere quanto spendi.")
                 .font(AppFont.sans(15))
