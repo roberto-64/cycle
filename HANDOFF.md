@@ -1,7 +1,7 @@
 # HANDOFF.md — Cycle
 
 Read this file first, then read `DESIGN.md` in full before touching any UI.
-Snapshot of 11 Nov 2026. **Only the design exists. No code has been written, compiled or run.**
+Snapshot of 11 Nov 2026. **A small skeleton app is written but has never been compiled or run. Nothing else exists yet.**
 
 ---
 
@@ -87,15 +87,23 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | Item | State |
 |---|---|
 | `DESIGN.md` | written, in the repo |
-| Everything else | **not started** |
+| `project.yml`, `.github/workflows/build.yml`, `.gitignore`, `README.md` | written |
+| `Cycle/Design/Theme.swift` | written, **not compiled**: colour tokens (light + dark), six accent presets, spacing, radius, fonts, haptics, `Hairline`, `PrimaryButtonStyle` |
+| `Cycle/App/CycleApp.swift` | written, **not compiled**: reads `accent` and `appearance`, applies them |
+| `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (all zero), empty state. No list, search or tab bar yet |
+| `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
+| `Cycle/Resources/Assets.xcassets` | AppIcon (placeholder: white circular arrow on Bosco green), AccentColor |
+| Everything else (models, other screens, reminders, backup, `Localizable.xcstrings`) | **not started** |
+
+No `Localizable.xcstrings` yet, so English shows Italian text for now.
 
 ---
 
 ## 6. Next steps (exact order)
 
-1. Add `HANDOFF.md`, `CHANGELOG.md` and a short `README.md` (this file).
-2. Add `project.yml`, `.github/workflows/build.yml` (based on Scoot's) and `.gitignore`.
-3. **Build a tiny skeleton first** (app entry + `Theme.swift` + an empty Home) and get one green build and an install. Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors.
+1. ~~Add `HANDOFF.md`, `CHANGELOG.md`, `README.md`.~~ Done.
+2. ~~Add `project.yml`, the build workflow and `.gitignore`.~~ Done.
+3. **Get the skeleton to a green build and install it** (written, waiting for the first build). Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors. Check on the phone: light and dark colours, accent change, Home layout.
 4. Decide the data model with the user (what a subscription stores: name, amount, currency, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
 5. Build the screens one at a time in this order: Home, Nuovo/Modifica, Dettaglio, Calendario, Pagamenti, Statistiche, Impostazioni. Build and test after each.
 6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`.
@@ -131,7 +139,7 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 ## 9. Setup and run instructions
 
 1. Claude commits files to the private repo `roberto-64/cycle` (after the user's OK each time).
-2. The **Build IPA** workflow is **manual-only for now** (Actions tab → Build IPA → Run workflow), because there is no app code yet. Once the first skeleton app is in, add the `push` trigger back (the comment in `build.yml` shows how).
+2. The **Build IPA** workflow runs on every push to `main` (and can be started by hand in the Actions tab).
 3. On success, download the `Cycle-ipa` artifact, unzip it, upload the .ipa to Signulous and install it on the iPhone.
 4. On failure, send Claude the red error lines or the `build-log` artifact.
 
