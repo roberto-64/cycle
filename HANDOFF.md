@@ -131,7 +131,7 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 ## 9. Setup and run instructions
 
 1. Claude commits files to the private repo `roberto-64/cycle` (after the user's OK each time).
-2. The **Build IPA** workflow runs on every push (and can be started by hand in the Actions tab).
+2. The **Build IPA** workflow is **manual-only for now** (Actions tab → Build IPA → Run workflow), because there is no app code yet. Once the first skeleton app is in, add the `push` trigger back (the comment in `build.yml` shows how).
 3. On success, download the `Cycle-ipa` artifact, unzip it, upload the .ipa to Signulous and install it on the iPhone.
 4. On failure, send Claude the red error lines or the `build-log` artifact.
 
