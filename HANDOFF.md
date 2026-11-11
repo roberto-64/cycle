@@ -120,7 +120,7 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 3. **Get the skeleton to a green build and install it** (written, waiting for the first build). Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors. Check on the phone: light and dark colours, accent change, Home layout.
 4. Decide the data model with the user (what a subscription stores: name, amount, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
 5. Build the screens one at a time in this order: Home, Nuovo/Modifica, Dettaglio, Calendario, Pagamenti, Statistiche, Impostazioni. Build and test after each.
-6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`.
+6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`. **Before the user relies on Cycle with real data**, copy Scoot's safety net (Scoot build 21): daily automatic backups to an iCloud Drive folder picked through the Files picker, keeping the last 30 and never saving when empty, plus the missing-data alarm with one-tap restore (Scoot: `Services/AutoBackup.swift`, `Views/WipeAlarmView.swift`, `Views/DocumentPicker.swift`, `RootView.checkWipe`). Decided with the user on 11 Nov 2026 after the data loss.
 7. Test on the phone, then consider anything deferred.
 
 **Small to-dos (ride along with the next push, no build just for them):**
