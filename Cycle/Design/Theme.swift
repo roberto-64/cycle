@@ -171,3 +171,26 @@ struct PrimaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
+
+/// A pill-shaped choice button. Selected = accent fill, otherwise the tag fill.
+struct ChipButton: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @Environment(\.appAccent) private var accent
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            Text(title)
+                .font(AppFont.sans(15))
+                .foregroundStyle(selected ? Theme.btnFg : Theme.ink)
+                .padding(.horizontal, Space.s2)
+                .frame(height: 40)
+                .background(selected ? accent.color : Theme.tag, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}

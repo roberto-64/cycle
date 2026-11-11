@@ -47,6 +47,8 @@ Defaults: euros (the only currency). **UI language Italian by default, English s
 - **Free trials are in the first version** (decided 11 Nov 2026): a subscription can be marked as a trial with an end date; it shows a "Prova" tag, costs nothing until it ends, and a reminder warns before the first charge.
 - **Categories are user-editable** (decided 11 Nov 2026). Starting list: Streaming, Musica, Software, Cloud, Giochi, Notizie, Salute e sport, Casa, Assicurazioni, Altro. In Settings the user can add, rename and remove categories. Each subscription has exactly one. Deleting a category moves its subscriptions to "Altro" (which cannot be deleted). Category icons: thin SF Symbol line icons, no tiles or colour (user picked this over emoji and coloured tiles).
 
+- **Rules used for the Home numbers (my choice, confirm):** "Rinnovi in arrivo" = renewals in the next 7 days; paused subscriptions and running free trials are left out of the monthly and yearly totals; the list is sorted by next renewal. Reminders are saved but **no notification is scheduled yet**. Payments ("to confirm") are not created yet. Texts are hard-coded in Italian until `Localizable.xcstrings` exists.
+
 ### Name
 - Several name lists were rejected. "Cycle" is a placeholder the user likes for now.
 
@@ -96,7 +98,9 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | `project.yml`, `.github/workflows/build.yml`, `.gitignore`, `README.md` | written |
 | `Cycle/Design/Theme.swift` | written, **not compiled**: colour tokens (light + dark), six accent presets, spacing, radius, fonts, haptics, `Hairline`, `PrimaryButtonStyle` |
 | `Cycle/App/CycleApp.swift` | written, **not compiled**: reads `accent` and `appearance`, applies them |
-| `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (all zero), empty state. No list, search or tab bar yet |
+| `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (real numbers), subscription list sorted by next renewal, empty state. Temporary **+** button next to the profile icon (moves to the tab bar later). No search, filters or tab bar yet |
+| `Cycle/Views/SubscriptionFormView.swift` | written, **not compiled**: add and edit form (name, amount, cycle incl. custom, first payment date, category, payment method, trial, reminder, notes, delete with confirmation) |
+| `Cycle/Views/SubscriptionRow.swift`, `Models/SubscriptionDisplay.swift`, `Services/Format.swift` | written, **not compiled**: list row with progress bar, display texts, money formatting |
 | `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
 | `Cycle/Resources/Assets.xcassets` | AppIcon (split arrow ring: big green arc with arrowhead plus plum, blue and orange pieces, dark background, soft shadow baked in; user-approved composition), AccentColor |
 | `Cycle/Models/Models.swift` | written, **not compiled**: `Subscription` (amount in cents, cycle = every N day/week/month/year, trial, pause, reminder, notes, category), `Payment` (due date, amount, paid or to confirm), `Category` (name, SF Symbol, fallback flag) |
@@ -119,7 +123,7 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 7. Test on the phone, then consider anything deferred.
 
 **Small to-dos (ride along with the next push, no build just for them):**
-- App icon re-centred (the whole outline, arrowhead included, is centred; was sitting too high). The new `icon.png` is already in the working copy, not yet pushed. Add a CHANGELOG line when it goes in.
+- App icon vertical position: the outline-centred version looked too low, so the icon moves to the weight-balanced position (14 px lower than the arrowhead-first original). Already in the working copy.
 
 ---
 

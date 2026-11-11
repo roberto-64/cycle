@@ -1,13 +1,20 @@
 import SwiftUI
 import SwiftData
 
-/// Skeleton of the Home screen: header, the four totals, and the empty state.
-/// Real data, search, the list and the tab bar come in later steps.
+/// Home: header, the four totals, and the list of subscriptions (or the empty state).
+/// Search, filters and the tab bar come in later steps.
 struct HomeView: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.modelContext) private var modelContext
     @AppStorage("userName") private var userName = ""
+    @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
+
     @State private var showSettings = false
+    @State private var showNew = false
+    @State private var editing: Subscription?
+
+    /// Renewals within this many days count as "in arrivo".
+    private let upcomingDays = 7
 
     var body: some View {
         ZStack {
@@ -16,17 +23,52 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                     totals
-                    emptyState
+                    if subscriptions.isEmpty {
+                        emptyState
+                    } else {
+                        list
+                    }
                 }
                 .padding(.horizontal, Space.s2)
+                .padding(.bottom, Space.s6)
             }
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }
+        .sheet(isPresented: $showNew) {
+            SubscriptionFormView()
+        }
+        .sheet(item: $editing) { item in
+            SubscriptionFormView(subscription: item)
+        }
         .task {
             CategoryStore.seedIfNeeded(modelContext)
         }
+    }
+
+    // MARK: Numbers
+
+    /// Paused subscriptions and running free trials cost nothing, so they are left out of the totals.
+    private var counted: [Subscription] {
+        subscriptions.filter { !$0.isPaused && !$0.isInTrialNow }
+    }
+
+    private var monthlyCents: Double {
+        counted.reduce(0.0) { $0 + $1.monthlyCents }
+    }
+
+    private var yearlyCents: Double {
+        counted.reduce(0.0) { $0 + $1.yearlyCents }
+    }
+
+    private var upcomingCount: Int {
+        subscriptions.filter { !$0.isPaused && $0.daysUntilRenewal() <= upcomingDays }.count
+    }
+
+    /// Default order: the next renewal first.
+    private var sortedSubscriptions: [Subscription] {
+        subscriptions.sorted { $0.nextRenewal() < $1.nextRenewal() }
     }
 
     // MARK: Header
@@ -40,7 +82,7 @@ struct HomeView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: Space.s2) {
+        HStack(alignment: .center, spacing: Space.s1) {
             VStack(alignment: .leading, spacing: Space.s1) {
                 Text("Personale · " + dateText)
                     .font(AppFont.sans(13))
@@ -50,6 +92,18 @@ struct HomeView: View {
                     .foregroundStyle(Theme.ink)
             }
             Spacer()
+            // Temporary: the + moves to the middle of the tab bar when the tab bar is built.
+            Button {
+                Haptics.light()
+                showNew = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(AppFont.sans(17))
+                    .foregroundStyle(accent.color)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nuovo abbonamento")
             Button {
                 Haptics.selection()
                 showSettings = true
@@ -71,18 +125,18 @@ struct HomeView: View {
         VStack(spacing: 0) {
             Hairline()
             HStack(spacing: 0) {
-                tile(icon: "clock", label: "Rinnovi in arrivo", value: "0", highlight: true)
+                tile(icon: "clock", label: "Rinnovi in arrivo", value: "\(upcomingCount)", highlight: true)
                     .padding(.trailing, Space.s2)
                 Rectangle().fill(Theme.line).frame(width: 1)
-                tile(icon: "square.stack", label: "Abbonamenti", value: "0", highlight: false)
+                tile(icon: "square.stack", label: "Abbonamenti", value: "\(subscriptions.count)", highlight: false)
                     .padding(.leading, Space.s2)
             }
             Hairline()
             HStack(spacing: 0) {
-                tile(icon: "calendar", label: "Totale mensile", value: "€ 0,00", highlight: false)
+                tile(icon: "calendar", label: "Totale mensile", value: Money.string(monthlyCents), highlight: false)
                     .padding(.trailing, Space.s2)
                 Rectangle().fill(Theme.line).frame(width: 1)
-                tile(icon: "chart.xyaxis.line", label: "Totale annuo", value: "€ 0,00", highlight: false)
+                tile(icon: "chart.xyaxis.line", label: "Totale annuo", value: Money.string(yearlyCents), highlight: false)
                     .padding(.leading, Space.s2)
             }
             Hairline()
@@ -114,6 +168,23 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // MARK: List
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            ForEach(sortedSubscriptions) { item in
+                Button {
+                    Haptics.selection()
+                    editing = item
+                } label: {
+                    SubscriptionRow(subscription: item)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, Space.s3)
+    }
+
     // MARK: Empty state
 
     private var emptyState: some View {
@@ -130,6 +201,7 @@ struct HomeView: View {
                 .multilineTextAlignment(.center)
             Button("Aggiungi abbonamento") {
                 Haptics.light()
+                showNew = true
             }
             .buttonStyle(PrimaryButtonStyle())
             .padding(.top, Space.s1)
