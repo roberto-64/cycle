@@ -57,7 +57,11 @@ enum AutoBackup {
         NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &coordError) { url in
             ok = (try? json.write(to: url, options: .atomic)) != nil
         }
-        guard ok else { return false }
+        guard ok else {
+            AppLog.error("Backup automatico NON scritto")
+            return false
+        }
+        AppLog.info("Backup automatico scritto (\(BackupService.entryCount(context)) elementi)")
         // Not counted as "Ultimo salvataggio": that one (and the reminder) is for copies kept off the phone.
         UserDefaults.standard.set(now.timeIntervalSince1970, forKey: lastKey)
         prune(folder)

@@ -3,6 +3,13 @@ import SwiftData
 
 @main
 struct CycleApp: App {
+    /// Must be the first stored property: crash watching starts before anything else can fail
+    /// (stored properties are set up in the order they are written).
+    private let crashWatch: Bool = {
+        CrashWatch.start()
+        return true
+    }()
+
     /// The database lives in Cycle's own private folder under its own name. Never use the default
     /// `.modelContainer(for:)`: under Signulous every sideloaded app gets the same shared App Group,
     /// SwiftData's default store ("default.store") goes there, and two apps then overwrite each other's
@@ -12,12 +19,16 @@ struct CycleApp: App {
         try? FileManager.default.createDirectory(at: StoreInfo.folder, withIntermediateDirectories: true)
         // Safety stop: never run with a database in a folder shared between apps.
         if StoreInfo.isShared(StoreInfo.url) {
+            AppLog.error("Database in cartella condivisa: stop all'avvio")
+            AppLog.flush()
             fatalError("Il database sarebbe in una cartella condivisa tra le app: \(StoreInfo.url.path)")
         }
         let config = ModelConfiguration("Cycle", schema: schema, url: StoreInfo.url)
         do {
             return try ModelContainer(for: schema, configurations: [config])
         } catch {
+            AppLog.error("Impossibile creare il database: \(error)")
+            AppLog.flush()
             fatalError("Impossibile creare il database: \(error)")
         }
     }()
@@ -36,7 +47,7 @@ struct CycleApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .environment(\.appAccent, Accents.preset(accentID))
                 .tint(Accents.preset(accentID).color)
                 .preferredColorScheme(scheme)

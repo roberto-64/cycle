@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One subscription in the Home list: a ring (how far the current period has run) around the category icon,
+/// One subscription in the Home list: a ring (how far the current period has run) around the category icon in a circle,
 /// name and details, amount, and when it renews. Renewals within a week get a coloured tag.
 struct SubscriptionRow: View {
     let subscription: Subscription
@@ -85,12 +85,12 @@ struct SubscriptionRow: View {
                 .trim(from: 0, to: ringShown ? progress : 0)
                 .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            // A circle that fills the whole ring (the ring is 3 thick, so 48 leaves a hair of space).
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .regular))
+                .font(.system(size: 22, weight: .regular))
                 .foregroundStyle(tint)
-                .frame(width: 44, height: 44)
-                .background(tint.opacity(0.16),
-                            in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+                .frame(width: 48, height: 48)
+                .background(tint.opacity(0.16), in: Circle())
                 .opacity(subscription.isPaused ? 0.5 : 1)
         }
         .frame(width: 56, height: 56)

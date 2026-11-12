@@ -186,12 +186,12 @@ struct PressStyle: ButtonStyle {
     }
 }
 
-/// Like `PressStyle`, and the + also turns a quarter.
+/// Like `PressStyle` but bigger: the + shrinks, turns 135° while held, and swings back with a wobble.
 struct PlusPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .rotationEffect(.degrees(configuration.isPressed ? 90 : 0))
-            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .rotationEffect(.degrees(configuration.isPressed ? 135 : 0))
+            .scaleEffect(configuration.isPressed ? 0.8 : 1)
             .animation(Motion.press, value: configuration.isPressed)
     }
 }

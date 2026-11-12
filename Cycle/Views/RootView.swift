@@ -1,0 +1,132 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+/// The app's frame: the four screens, the tab bar at the bottom, the "Nuovo abbonamento" sheet opened by the
+/// centre +, and the data safety net (automatic backup + missing-data alarm), which sits above everything.
+struct RootView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    /// How many items there were when the app last left the screen (for the missing-data alarm).
+    @AppStorage("knownEntryCount") private var knownCount = 0
+
+    @State private var tab: AppTab = .home
+    @State private var showNew = false
+    @State private var wipeAlarm: WipeAlarm?
+    @State private var restoreFailed = false
+
+    var body: some View {
+        ZStack {
+            Theme.bg.ignoresSafeArea()
+            screens
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            CycleTabBar(selection: $tab, onAdd: openNew)
+        }
+        .sheet(isPresented: $showNew) {
+            SubscriptionFormView()
+        }
+        .overlay {
+            if let alarm = wipeAlarm {
+                WipeAlarmView(alarm: alarm,
+                              onRestore: { found in restore(found.data, count: found.count) },
+                              onPickFile: { pickFile() },
+                              onLater: { withAnimation(Motion.spring) { wipeAlarm = nil } })
+                    .transition(.opacity)
+            }
+        }
+        .alert("Ripristino non riuscito", isPresented: $restoreFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Il file non è un backup valido di Cycle.")
+        }
+        .task {
+            CategoryStore.seedIfNeeded(modelContext)
+            appBecameActive()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                CrashWatch.markRunning()
+                appBecameActive()
+            } else if phase == .background {
+                CrashWatch.markCleanExit()
+                // While the alarm is up the app is empty on purpose: keep the old count so it can come back.
+                if wipeAlarm == nil { knownCount = BackupService.entryCount(modelContext) }
+            }
+        }
+    }
+
+    /// All four screens stay alive and the chosen one fades in (so Home does not count up again every time
+    /// you come back to it).
+    private var screens: some View {
+        ZStack {
+            HomeView(onAdd: openNew)
+                .opacity(tab == .home ? 1 : 0)
+                .allowsHitTesting(tab == .home)
+                .accessibilityHidden(tab != .home)
+            ForEach([AppTab.calendar, .stats, .payments]) { item in
+                ComingSoonView(tab: item)
+                    .opacity(tab == item ? 1 : 0)
+                    .allowsHitTesting(tab == item)
+                    .accessibilityHidden(tab != item)
+            }
+        }
+        .animation(Motion.spring, value: tab)
+    }
+
+    private func openNew() {
+        showNew = true
+    }
+
+    // MARK: Data safety (automatic backup + missing-data alarm)
+
+    /// Runs when the app opens or comes back to the front.
+    private func appBecameActive() {
+        checkWipe()
+        AutoBackup.runIfDue(modelContext)
+        Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
+    }
+
+    /// If Cycle had data when it last left the screen and now opens empty, something wiped it:
+    /// show the alarm with the newest automatic backup (looked up off the main thread, it may download).
+    private func checkWipe() {
+        guard wipeAlarm == nil, knownCount > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard wipeAlarm == nil, knownCount > 0, BackupService.entryCount(modelContext) == 0 else { return }
+            let known = knownCount
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = AutoBackup.latest()
+                DispatchQueue.main.async {
+                    guard wipeAlarm == nil, BackupService.entryCount(modelContext) == 0 else { return }
+                    Haptics.warning()
+                    AppLog.error("Allarme dati mancanti: l'app era a \(known) elementi, ora è vuota (backup trovato: \(found == nil ? "no" : "sì"))")
+                    withAnimation(Motion.spring) { wipeAlarm = WipeAlarm(knownCount: known, found: found) }
+                }
+            }
+        }
+    }
+
+    private func restore(_ data: Data, count: Int) {
+        if BackupService.restore(data, into: modelContext) {
+            AppLog.info("Ripristino da backup riuscito (\(count) elementi)")
+            Haptics.success()
+            knownCount = count
+            withAnimation(Motion.spring) { wipeAlarm = nil }
+        } else {
+            AppLog.error("Ripristino da backup NON riuscito")
+            restoreFailed = true
+        }
+    }
+
+    private func pickFile() {
+        FilesPicker.present(types: [.json, .data]) { url in
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url), let file = BackupService.decode(data) else {
+                restoreFailed = true
+                return
+            }
+            restore(data, count: BackupService.entryCount(file))
+        }
+    }
+}

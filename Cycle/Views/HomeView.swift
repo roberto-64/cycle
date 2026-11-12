@@ -1,26 +1,21 @@
 import SwiftUI
 import SwiftData
-import UniformTypeIdentifiers
 
 /// Home: header, the big monthly total with the category bar, the "next 7 days" strip, and the list
 /// of subscriptions (or the empty state). Everything arrives with a bounce.
-/// Search, filters and the tab bar come in later steps.
+/// Search and filters come in a later step.
 struct HomeView: View {
     @Environment(\.appAccent) private var accent
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("userName") private var userName = ""
-    /// How many items there were when the app last left the screen (for the missing-data alarm).
-    @AppStorage("knownEntryCount") private var knownCount = 0
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
 
     @State private var showSettings = false
-    @State private var showNew = false
     @State private var editing: Subscription?
-    @State private var wipeAlarm: WipeAlarm?
-    @State private var restoreFailed = false
     /// The monthly total as shown on screen: counts up from 0 when the app opens.
     @State private var shownMonthly: Double = 0
+
+    /// Opens "Nuovo abbonamento" (the + lives in the tab bar, owned by `RootView`).
+    var onAdd: () -> Void = {}
 
     /// Renewals within this many days count as "in arrivo".
     private let upcomingDays = 7
@@ -52,92 +47,16 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }
-        .sheet(isPresented: $showNew) {
-            SubscriptionFormView()
-        }
         .sheet(item: $editing) { item in
             SubscriptionFormView(subscription: item)
         }
-        .overlay {
-            if let alarm = wipeAlarm {
-                WipeAlarmView(alarm: alarm,
-                              onRestore: { found in restore(found.data, count: found.count) },
-                              onPickFile: { pickFile() },
-                              onLater: { withAnimation(Motion.spring) { wipeAlarm = nil } })
-                    .transition(.opacity)
-            }
-        }
-        .alert("Ripristino non riuscito", isPresented: $restoreFailed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Il file non è un backup valido di Cycle.")
-        }
-        .task {
-            CategoryStore.seedIfNeeded(modelContext)
-            appBecameActive()
-            // The total counts up from 0 shortly after the screen appears.
-            try? await Task.sleep(nanoseconds: 250_000_000)
+        .onAppear {
+            // The total starts counting up the moment the screen appears, while it is still bouncing in
+            // (no waiting: the 0,00 must never sit on screen).
             withAnimation(Motion.count) { shownMonthly = monthlyCents }
         }
         .onChange(of: monthlyCents) { _, newValue in
             withAnimation(Motion.count) { shownMonthly = newValue }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                appBecameActive()
-            } else if phase == .background {
-                // While the alarm is up the app is empty on purpose: keep the old count so it can come back.
-                if wipeAlarm == nil { knownCount = BackupService.entryCount(modelContext) }
-            }
-        }
-    }
-
-    // MARK: Data safety (automatic backup + missing-data alarm)
-
-    /// Runs when the app opens or comes back to the front.
-    private func appBecameActive() {
-        checkWipe()
-        AutoBackup.runIfDue(modelContext)
-        Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
-    }
-
-    /// If Cycle had data when it last left the screen and now opens empty, something wiped it:
-    /// show the alarm with the newest automatic backup (looked up off the main thread, it may download).
-    private func checkWipe() {
-        guard wipeAlarm == nil, knownCount > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            guard wipeAlarm == nil, knownCount > 0, BackupService.entryCount(modelContext) == 0 else { return }
-            let known = knownCount
-            DispatchQueue.global(qos: .userInitiated).async {
-                let found = AutoBackup.latest()
-                DispatchQueue.main.async {
-                    guard wipeAlarm == nil, BackupService.entryCount(modelContext) == 0 else { return }
-                    Haptics.warning()
-                    withAnimation(Motion.spring) { wipeAlarm = WipeAlarm(knownCount: known, found: found) }
-                }
-            }
-        }
-    }
-
-    private func restore(_ data: Data, count: Int) {
-        if BackupService.restore(data, into: modelContext) {
-            Haptics.success()
-            knownCount = count
-            withAnimation(Motion.spring) { wipeAlarm = nil }
-        } else {
-            restoreFailed = true
-        }
-    }
-
-    private func pickFile() {
-        FilesPicker.present(types: [.json, .data]) { url in
-            let opened = url.startAccessingSecurityScopedResource()
-            defer { if opened { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url), let file = BackupService.decode(data) else {
-                restoreFailed = true
-                return
-            }
-            restore(data, count: BackupService.entryCount(file))
         }
     }
 
@@ -213,19 +132,6 @@ struct HomeView: View {
                     .foregroundStyle(Theme.ink)
             }
             Spacer()
-            // Temporary: the + moves to the middle of the tab bar when the tab bar is built.
-            Button {
-                Haptics.light()
-                showNew = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(AppFont.sans(17, .semibold))
-                    .foregroundStyle(Theme.btnFg)
-                    .frame(width: 44, height: 44)
-                    .background(accent.color, in: Circle())
-            }
-            .buttonStyle(PlusPressStyle())
-            .accessibilityLabel("Nuovo abbonamento")
             Button {
                 Haptics.selection()
                 showSettings = true
@@ -399,7 +305,7 @@ struct HomeView: View {
                 .multilineTextAlignment(.center)
             Button("Aggiungi abbonamento") {
                 Haptics.light()
-                showNew = true
+                onAdd()
             }
             .buttonStyle(PrimaryButtonStyle())
             .padding(.top, Space.s1)

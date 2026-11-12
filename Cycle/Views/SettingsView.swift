@@ -17,6 +17,8 @@ struct SettingsView: View {
     @State private var shareItem: ShareItem?
     @State private var showImport = false
     @State private var exportFailed = false
+    @State private var diagShare: ShareItem?
+    @AppStorage(CrashWatch.unexpectedExitKey) private var lastUnexpectedExit: Double = 0
 
     /// Read straight from the stored choice, so the sheet updates at once.
     private var accent: AccentPreset { Accents.preset(accentID) }
@@ -121,12 +123,16 @@ struct SettingsView: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $diagShare) { item in
+            ShareSheet(url: item.url)
+                .presentationDetents([.medium, .large])
+        }
         .alert("Esportazione non riuscita", isPresented: $exportFailed) {
             Button("OK", role: .cancel) {}
         }
     }
 
-    // MARK: Dati (backup)
+    // MARK: Dati (backup + diagnostica)
 
     private var reminderOptions: [(label: String, days: Int)] {
         [("Mai", 0), ("7 giorni", 7), ("30 giorni", 30)]
@@ -172,6 +178,16 @@ struct SettingsView: View {
             Hairline()
             actionRow("Importa backup", symbol: "square.and.arrow.down") { showImport = true }
             Hairline()
+            actionRow("Esporta diagnostica", symbol: "stethoscope") { exportDiagnostics() }
+            Text("Un file di testo con versione, registro ed eventuali crash. Nessun nome o importo dei tuoi abbonamenti. Lo condividi tu, a mano.")
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+            if lastUnexpectedExit > 0 {
+                (Text("Ultima chiusura inattesa:") + Text(verbatim: " " + Date(timeIntervalSince1970: lastUnexpectedExit).formatted(.dateTime.day().month().hour().minute())))
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+            }
+            Hairline()
 
             if lastBackup > 0 {
                 (Text("Ultimo salvataggio fuori dall’iPhone:") + Text(verbatim: " " + Date(timeIntervalSince1970: lastBackup).formatted(.dateTime.day().month().year())))
@@ -211,6 +227,16 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func exportDiagnostics() {
+        if let url = DiagnosticsExport.makeFile(context: modelContext) {
+            Haptics.light()
+            AppLog.info("Diagnostica esportata")
+            diagShare = ShareItem(url: url)
+        } else {
+            exportFailed = true
+        }
     }
 
     private func exportBackup() {

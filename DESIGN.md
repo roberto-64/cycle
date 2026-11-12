@@ -136,7 +136,8 @@ No other radii.
 
 `Home` · `Calendario` · **( + )** · `Statistiche` · `Pagamenti`
 
-- The centre **+** is a round accent button (24 radius = circle), slightly larger than the tab icons, opens **Nuovo abbonamento** as a sheet.
+- The centre **+** is a round accent button (56, circle), slightly larger than the tab icons, opens **Nuovo abbonamento** as a sheet. It is the most animated thing in the app (12 Nov 2026): it pops in with a bounce, hops by itself every ~6 s to say "tap me", and when pressed it shrinks to 80% and turns 135° while held, then swings back with a wobble.
+- Tabs: icon 22 over a label (11). The chosen tab turns accent, its icon fills in, grows a little and bounces. Screens not built yet show a plain "Arriva presto." page.
 - Active tab: accent icon + accent label. Inactive: `mut`.
 - **Impostazioni** is reached from the round profile chip at the top right of Home (icon only, no name).
 
@@ -151,7 +152,7 @@ No other radii.
 - **Upcoming strip:** a flat 16-radius band filled with the accent at 16%, clock icon, "2 rinnovi nei prossimi 7 giorni" (15, semibold), the sum of those renewals at the right (serif 17). Hidden when there are none.
 - Then the heading "Prossimi rinnovi" (serif 22) with "in ordine di data" (13, `mut`) at the right.
 - **Search row:** search field (24 radius pill) + filter button + sort button. The field must be able to shrink (`minWidth: 0` equivalent) so the buttons never get cut off.
-- **Subscription rows:** a **ring** (56, 3 thick, `line` track, category colour, round ends) showing how far the current period has run, around a 44 rounded-square (16 radius) tile filled with the category colour at 16% holding the category icon (20) in the category colour. Then name (serif 17) with "Categoria · Mensile" (13, `mut`) under it; at the right the amount (serif 17) and under it when it renews. Renewals within 7 days get a small 8-radius tag filled with the category colour at 20% and `ink` text (13, semibold); later ones are plain 13 `mut`. A thin line separates rows. Paused: ring empty, tile dimmed, "In pausa".
+- **Subscription rows:** a **ring** (56, 3 thick, `line` track, category colour, round ends) showing how far the current period has run, around a **48 circle** that fills the ring (13 Nov 2026: no rounded square), filled with the category colour at 16% and holding the category icon (22) in the category colour. Then name (serif 17) with "Categoria · Mensile" (13, `mut`) under it; at the right the amount (serif 17) and under it when it renews. Renewals within 7 days get a small 8-radius tag filled with the category colour at 20% and `ink` text (13, semibold); later ones are plain 13 `mut`. A thin line separates rows. Paused: ring empty, circle dimmed, "In pausa".
 - **Default sort: Data** (next renewal first). Other sorts: Nome A–Z, Prezzo, Categoria.
 - Filters: Tutti, per categoria, per periodo (mensile/annuale), Attivi/In pausa.
 
@@ -269,3 +270,9 @@ Every list has one. Layout: centred, simple line icon (44 pt, `mut`), a serif 22
 - [ ] Empty state exists and matches the table.
 - [ ] Smallest iPhone (SE) and largest (Pro Max) both look right; Dynamic Type at large sizes does not break the layout.
 - [ ] Haptics and motion match the section above.
+
+
+## Nuovo abbonamento (sheet, 13 Nov 2026)
+- It is a **sheet that slides up and does not cover the whole screen**: opens at about 78% of the height, can be dragged up to full height, shows the grabber, 32 corner radius, and grows to full height by itself when the keyboard comes up.
+- Top to bottom: title and Chiudi; a **live preview** of the real list row (dashed ring until there is a name; the icon circle and the amount jump when category or amount change); "Come si chiama?" (serif 28) with quick suggestion chips (Netflix, Spotify, iCloud+, YouTube Premium, Disney+, Amazon Prime: one tap fills the name and picks the category); "Quanto costa?" with a huge serif 64 amount; coloured category tiles that bounce when picked; "Ogni quanto si rinnova?" as pills (Ogni mese / Ogni anno / Altro…); "Primo pagamento" as pills (Oggi / Domani / Scegli data…); a folded "Più dettagli" (payment method, free trial, reminder, notes); delete row when editing.
+- The save button is pinned at the bottom, dim until name and amount are there; on save it says "Aggiunto!" and confetti in the category colours bursts out before the sheet closes (editing just closes).
