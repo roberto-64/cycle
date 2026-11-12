@@ -99,15 +99,16 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | `project.yml`, `.github/workflows/build.yml`, `.gitignore`, `README.md` | written |
 | `Cycle/Design/Theme.swift` | written, **not compiled**: colour tokens (light + dark), six accent presets, spacing, radius, fonts, haptics, `Hairline`, `PrimaryButtonStyle` |
 | `Cycle/App/CycleApp.swift` | written, **not compiled**: reads `accent` and `appearance`, applies them |
-| `Cycle/Views/HomeView.swift` | written, **not compiled**: header, 2×2 totals (real numbers), subscription list sorted by next renewal, empty state. Temporary **+** button next to the profile icon (moves to the tab bar later). No search, filters or tab bar yet |
+| `Cycle/Views/HomeView.swift`, `SubscriptionRow.swift`, `CategoryBar.swift` | written, **not compiled** (redesigned 12 Nov, local only): big counting monthly total, category colour bar + legend, 7-day strip, rows with progress ring and coloured category icon, springy motion (`Motion.bounce/press/count`, `popIn`, `PressStyle` in Theme.swift). Temporary **+** button next to the profile icon (moves to the tab bar later). No search, filters or tab bar yet |
 | `Cycle/Views/SubscriptionFormView.swift` | written, **not compiled**: add and edit form (name, amount, cycle incl. custom, first payment date, category, payment method, trial, reminder, notes, delete with confirmation) |
-| `Cycle/Views/SubscriptionRow.swift`, `Models/SubscriptionDisplay.swift`, `Services/Format.swift` | written, **not compiled**: list row with progress bar, display texts, money formatting |
+| `Models/SubscriptionDisplay.swift`, `Services/Format.swift` | written, **not compiled**: display texts, money formatting |
 | `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
 | `Cycle/Resources/Assets.xcassets` | AppIcon (split arrow ring: big green arc with arrowhead plus plum, blue and orange pieces, dark background, soft shadow baked in; user-approved composition), AccentColor |
 | `Cycle/Models/Models.swift` | written, **not compiled**: `Subscription` (amount in cents, cycle = every N day/week/month/year, trial, pause, reminder, notes, category), `Payment` (due date, amount, paid or to confirm), `Category` (name, SF Symbol, fallback flag) |
 | `Cycle/Services/CategoryStore.swift` | written, **not compiled**: starting categories, first-run seeding, delete-moves-to-Altro |
 | `CycleApp.swift`, `HomeView.swift` | now create the data store and seed categories on first launch |
-| Everything else (other screens, reminders, backup, `Localizable.xcstrings`) | **not started** |
+| `Services/Backup.swift`, `Services/AutoBackup.swift`, `Services/Notifier.swift`, `Views/DocumentPicker.swift`, `Views/BackupImporter.swift`, `Views/WipeAlarmView.swift`, Home/Settings wiring, `project.yml` file-sharing keys | written **locally, not pushed, not compiled**: JSON backup of categories + subscriptions + payments (restore replaces everything, rolled back on failure), daily automatic backup into Documents/Backup automatici (keep 30, never when empty), missing-data alarm with one-tap restore, manual export/import, "save a copy" reminder (Mai / 7 / 30 days). Settings has a new **Dati** section |
+| Everything else (other screens, subscription reminders, `Localizable.xcstrings`) | **not started** |
 
 No `Localizable.xcstrings` yet, so English shows Italian text for now.
 
@@ -120,7 +121,7 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 3. **Get the skeleton to a green build and install it** (written, waiting for the first build). Scoot was written in full before its first compile; do not repeat that. Small steps mean small errors. Check on the phone: light and dark colours, accent change, Home layout.
 4. Decide the data model with the user (what a subscription stores: name, amount, cycle, first date, category, payment method, reminder, notes, paused). Then write `Models.swift`.
 5. Build the screens one at a time in this order: Home, Nuovo/Modifica, Dettaglio, Calendario, Pagamenti, Statistiche, Impostazioni. Build and test after each.
-6. Reminders (local notifications), backup export/import, then `Localizable.xcstrings`. **Before the user relies on Cycle with real data**, copy Scoot's safety net (Scoot build 21): daily automatic backups to an iCloud Drive folder picked through the Files picker, keeping the last 30 and never saving when empty, plus the missing-data alarm with one-tap restore (Scoot: `Services/AutoBackup.swift`, `Views/WipeAlarmView.swift`, `Views/DocumentPicker.swift`, `RootView.checkWipe`). Decided with the user on 11 Nov 2026 after the data loss.
+6. Subscription reminders (local notifications), then `Localizable.xcstrings`. (Backup export/import and the safety net below are already written locally, awaiting the next push and a build to test.) **Before the user relies on Cycle with real data**, copy Scoot's safety net (Scoot build 21): daily automatic backups into the app's own Documents folder (Files › Sul mio iPhone › Cycle › Backup automatici; picking an iCloud Drive folder did not work on the phone), keeping the last 30 and never saving when empty, plus the missing-data alarm with one-tap restore (Scoot: `Services/AutoBackup.swift`, `Views/WipeAlarmView.swift`, `Views/DocumentPicker.swift`, `RootView.checkWipe`). Decided with the user on 11 Nov 2026 after the data loss.
 7. Test on the phone, then consider anything deferred.
 
 **Small to-dos (ride along with the next push, no build just for them):**

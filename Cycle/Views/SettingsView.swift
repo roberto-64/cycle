@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// Skeleton of Impostazioni: only Aspetto (theme + accent colour) for now,
 /// so the light and dark colours can be checked on the phone.
@@ -7,6 +8,15 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = "light"
     @AppStorage("accent") private var accentID = "forest"
     @AppStorage("userName") private var userName = ""
+    @Environment(\.modelContext) private var modelContext
+    // Data safety (see Services/AutoBackup.swift and Services/Backup.swift)
+    @AppStorage(AutoBackup.enabledKey) private var autoBackup = true
+    @AppStorage(AutoBackup.lastKey) private var lastAutoBackup: Double = 0
+    @AppStorage("lastBackup") private var lastBackup: Double = 0
+    @AppStorage("backupReminderDays") private var reminderDays = 30
+    @State private var shareItem: ShareItem?
+    @State private var showImport = false
+    @State private var exportFailed = false
 
     /// Read straight from the stored choice, so the sheet updates at once.
     private var accent: AccentPreset { Accents.preset(accentID) }
@@ -88,6 +98,10 @@ struct SettingsView: View {
 
                     Hairline()
 
+                    dataSection
+
+                    Hairline()
+
                     infoSection
                 }
                 .padding(Space.s2)
@@ -96,6 +110,118 @@ struct SettingsView: View {
         }
         .tint(accent.color)
         .preferredColorScheme(scheme)
+        .backupImporter(isPresented: $showImport)
+        .sheet(item: $shareItem) { item in
+            ShareSheet(url: item.url) { completed in
+                // Only a copy that was really saved or sent counts for the reminder.
+                if completed {
+                    lastBackup = Date().timeIntervalSince1970
+                    Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .alert("Esportazione non riuscita", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    // MARK: Dati (backup)
+
+    private var reminderOptions: [(label: String, days: Int)] {
+        [("Mai", 0), ("7 giorni", 7), ("30 giorni", 30)]
+    }
+
+    /// Automatic daily backup, manual export / import, and the "save a copy" reminder.
+    private var dataSection: some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text("Dati")
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+
+            Toggle(isOn: $autoBackup) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Backup automatico")
+                        .font(AppFont.sans(17))
+                        .foregroundStyle(Theme.ink)
+                    Text("Ogni giorno, quando apri l’app. Tiene gli ultimi 30.")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                }
+            }
+            .tint(accent.color)
+            .onChange(of: autoBackup) { _, on in
+                if on { AutoBackup.write(modelContext) }
+            }
+            if autoBackup {
+                VStack(alignment: .leading, spacing: Space.s0) {
+                    if lastAutoBackup > 0 {
+                        (Text("Ultimo automatico:") + Text(verbatim: " " + Date(timeIntervalSince1970: lastAutoBackup).formatted(.dateTime.day().month().hour().minute())))
+                            .font(AppFont.sans(13))
+                            .foregroundStyle(Theme.mut)
+                    }
+                    Text("File › Sul mio iPhone › Cycle › Backup automatici")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                }
+            }
+
+            Hairline()
+
+            actionRow("Esporta backup", symbol: "square.and.arrow.up") { exportBackup() }
+            Hairline()
+            actionRow("Importa backup", symbol: "square.and.arrow.down") { showImport = true }
+            Hairline()
+
+            if lastBackup > 0 {
+                (Text("Ultimo salvataggio fuori dall’iPhone:") + Text(verbatim: " " + Date(timeIntervalSince1970: lastBackup).formatted(.dateTime.day().month().year())))
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+            }
+            Text("Ricordami di salvare una copia")
+                .font(AppFont.sans(15))
+                .foregroundStyle(Theme.ink)
+            HStack(spacing: Space.s1) {
+                ForEach(reminderOptions, id: \.days) { option in
+                    ChipButton(title: option.label, selected: reminderDays == option.days) {
+                        reminderDays = option.days
+                        Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
+                    }
+                }
+            }
+        }
+    }
+
+    private func actionRow(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            HStack {
+                Text(LocalizedStringKey(title))
+                    .font(AppFont.sans(17))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Image(systemName: symbol)
+                    .font(AppFont.sans(17))
+                    .foregroundStyle(accent.color)
+                    .frame(width: 24, height: 24)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func exportBackup() {
+        let day = Date().formatted(.iso8601.year().month().day())
+        if let data = BackupService.makeJSON(modelContext),
+           let url = BackupService.tempFile(named: "cycle-\(day).json", data: data) {
+            Haptics.light()
+            shareItem = ShareItem(url: url)
+        } else {
+            exportFailed = true
+        }
     }
 
     /// Version, and where the database lives (so it can be checked on the phone).

@@ -21,7 +21,7 @@ The approved visual reference is the design preview "Cycle – anteprima del des
 | Headings, big numbers, amounts | **New York** (system serif), **bold (700)**, letter-spacing −0.01 em | `.font(.system(size:, weight: .bold, design: .serif))` + `.tracking(-size × 0.01)` |
 | Labels, body, buttons, tab bar | **SF Pro** (system) | default |
 
-Type sizes (pt): **11, 13, 15, 17, 22, 28, 32**. No other sizes.
+Type sizes (pt): **11, 13, 15, 17, 22, 28, 32**, plus **64 for the one big monthly total on Home** (added 12 Nov 2026). No other sizes.
 
 | Size | Use |
 |---|---|
@@ -31,6 +31,7 @@ Type sizes (pt): **11, 13, 15, 17, 22, 28, 32**. No other sizes.
 | 17 | row amounts, buttons, section titles |
 | 22 | stat tile numbers, detail headings |
 | 28 | big tile numbers on Home, section hero text |
+| 64 | the monthly total on Home (serif bold, with a 32 `€` in `mut` before it) |
 | 32 | screen titles and greeting ("Ciao, Roberto", "Calendario"), the amount on the detail screen |
 
 Numbers use `.monospacedDigit()` (tabular, lining figures) so columns do not jitter. Amounts never wrap: `.lineLimit(1)` and `.minimumScaleFactor(0.8)`.
@@ -145,10 +146,12 @@ No other radii.
 
 ### Home
 - Top: eyebrow (13, `mut`, sentence case): profile name · today's date ("Personale · mercoledì 11 novembre"), 8 below it the greeting title (serif 32, "Ciao, Roberto"). The profile button is **icon only, accent colour, no background or border**, at the right; it never pushes the title to a second line.
-- Under the header, an optional status line (15, semibold, accent colour), e.g. "2 in arrivo" with a small icon. Hidden when there is nothing to say.
-- **2×2 totals grid, flat**, in this order: Rinnovi in arrivo (count), Abbonamenti (count), Totale mensile, Totale annuo. Each tile: label on the left (13, `mut`) and a 24 pt icon on the right (`mut`), then 16 below, the number (serif 28). The number of "Rinnovi in arrivo" is in the accent colour, the others in `ink`. Tiles are separated only by thin lines (a cross), no boxes: 24 below the header, a line above and below each row, and a line between the two columns. Left tiles have 16 right padding, right tiles 16 left padding.
+- **Hero (12 Nov 2026, replaces the 2×2 totals grid):** 32 below the header, label "Spesa mensile" (13, `mut`), then the monthly total as a big serif number (64) with a 32 `€` in `mut` in front, then "€ 1.036,32 all’anno · 6 abbonamenti" (15, `mut`). The number counts up from 0 when the screen opens (smooth ease-out, 1.1 s, it **never passes** the final value).
+- **Category bar:** 24 below, a 16-high bar of rounded segments (3 gap), one per category, as wide as its share of the monthly spending, in the category's colour (see Categories). Under it a legend of the three biggest categories (dot 8, name 13 `ink`, amount 13 `mut`) plus "Altre N" for the rest. Paused subscriptions and running trials are left out, like in the total.
+- **Upcoming strip:** a flat 16-radius band filled with the accent at 16%, clock icon, "2 rinnovi nei prossimi 7 giorni" (15, semibold), the sum of those renewals at the right (serif 17). Hidden when there are none.
+- Then the heading "Prossimi rinnovi" (serif 22) with "in ordine di data" (13, `mut`) at the right.
 - **Search row:** search field (24 radius pill) + filter button + sort button. The field must be able to shrink (`minWidth: 0` equivalent) so the buttons never get cut off.
-- **Subscription rows:** logo tile (16 radius, 40×40, coloured initial or logo), name (15), category/period tag (13, `mut`), amount at the right (serif 17) with the next renewal ("tra 5 giorni") under it (13, `mut`), and a thin **renewal progress bar** (4 radius, accent on `tag` track) showing how far the current period has run.
+- **Subscription rows:** a **ring** (56, 3 thick, `line` track, category colour, round ends) showing how far the current period has run, around a 44 rounded-square (16 radius) tile filled with the category colour at 16% holding the category icon (20) in the category colour. Then name (serif 17) with "Categoria · Mensile" (13, `mut`) under it; at the right the amount (serif 17) and under it when it renews. Renewals within 7 days get a small 8-radius tag filled with the category colour at 20% and `ink` text (13, semibold); later ones are plain 13 `mut`. A thin line separates rows. Paused: ring empty, tile dimmed, "In pausa".
 - **Default sort: Data** (next renewal first). Other sorts: Nome A–Z, Prezzo, Categoria.
 - Filters: Tutti, per categoria, per periodo (mensile/annuale), Attivi/In pausa.
 
@@ -222,7 +225,7 @@ See Empty states.
 ## Categories
 
 - Each subscription has exactly one category. Starting list (name, icon): Streaming `play.rectangle`, Musica `music.note`, Software `laptopcomputer`, Cloud `cloud`, Giochi `gamecontroller`, Notizie `newspaper`, Salute e sport `heart`, Casa `house`, Assicurazioni `checkmark.shield`, Altro `ellipsis`.
-- Icons are the same thin line icons as everywhere else (SF Symbols, regular weight, `ink`), no tiles, no colour. Decided by the user on 11 Nov 2026 after seeing an example of the plain line style.
+- Icons are SF Symbols, regular weight. In the category list and pickers they stay plain `ink` line icons (decided 11 Nov 2026). On Home (12 Nov 2026) each category also has a **colour**, shown on the row ring and icon tile, the category bar and the legend: Bosco, Mare, Prugna, Ambra, Petrolio, Senape, Indaco, Oliva, Ardesia, and a neutral grey for "Altro" (light and brighter dark values in `CategoryPalette`). The first six are the colours of the app icon. Starting categories: Streaming Mare, Musica Prugna, Software Indaco, Cloud Petrolio, Giochi Ambra, Notizie Oliva, Salute e sport Bosco, Casa Senape, Assicurazioni Ardesia. A new category gets a colour by position (choosing it comes with the Categorie screen).
 - Categories are editable in Impostazioni → Categorie: add, rename, change icon, delete. Own categories pick their icon from a grid of SF Symbols.
 - "Altro" cannot be deleted. Deleting any other category moves its subscriptions to "Altro".
 - Rows in the Categorie screen: icon (24) · name (15) with 16 between, 56 high, thin line between rows.
@@ -241,12 +244,12 @@ Every list has one. Layout: centred, simple line icon (44 pt, `mut`), a serif 22
 
 ## Motion and haptics
 
-- Springs only: `.spring(response: 0.35, dampingFraction: 0.85)` for UI changes; no linear or ease-in-out.
+- Springs only for UI changes: `.spring(response: 0.35, dampingFraction: 0.85)` for everyday changes; no linear or ease-in-out. Two exceptions: **counting a number up** uses a plain ease-out (it must land exactly on the value without passing it), and Reduce Motion (below).
+- **Springy and bouncy on purpose (12 Nov 2026):** things arriving on screen jump up with a bounce (`Motion.bounce`, response 0.6, damping 0.62), one after the other (about 0.08 s apart). The category bar springs open from the left; the ring on each row draws with the same spring. Buttons and rows squash when pressed and spring back with a wobble (`Motion.press`, damping 0.5); the + also turns a quarter. A "tra 5 giorni" style tag wiggles once every few seconds.
 - Tab change, filter change, sort change: cross-fade with the spring.
-- Progress bars and chart lines animate in once when the screen appears (0.6 s spring).
 - Sheets use the system presentation.
 - Haptics: `.selection` on chip/segment changes, `.light` impact on tapping the +, `.success` notification on saving, `.warning` when the delete confirmation appears. Nothing else vibrates.
-- Respect "Reduce Motion": swap springs for a plain fade.
+- Respect "Reduce Motion": no bouncing, counting or wiggling; things simply appear (`Motion.reduced`).
 
 ## Language
 

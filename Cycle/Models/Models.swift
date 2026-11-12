@@ -42,15 +42,19 @@ final class Category {
     /// The fallback category ("Altro"): it cannot be deleted, and receives subscriptions
     /// whose own category was deleted.
     var isFallback: Bool = false
+    /// Position in `CategoryPalette` (the colour of this category). -1 = not chosen yet:
+    /// `CategoryStore.seedIfNeeded` gives it one.
+    var colorIndex: Int = -1
 
     @Relationship(deleteRule: .nullify, inverse: \Subscription.category)
     var subscriptions: [Subscription] = []
 
-    init(name: String, symbol: String, sortOrder: Int, isFallback: Bool = false) {
+    init(name: String, symbol: String, sortOrder: Int, isFallback: Bool = false, colorIndex: Int = -1) {
         self.name = name
         self.symbol = symbol
         self.sortOrder = sortOrder
         self.isFallback = isFallback
+        self.colorIndex = colorIndex
     }
 }
 

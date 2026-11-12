@@ -123,9 +123,124 @@ extension Text {
 // MARK: - Motion and haptics
 
 enum Motion {
+    static var reduced: Bool { UIAccessibility.isReduceMotionEnabled }
+
     /// The one everyday spring. Off when Reduce Motion is on.
     static var spring: Animation? {
-        UIAccessibility.isReduceMotionEnabled ? nil : .spring(response: 0.35, dampingFraction: 0.85)
+        reduced ? nil : .spring(response: 0.35, dampingFraction: 0.85)
+    }
+
+    /// Bouncy spring: things arriving on screen, the category bar, the rings. Overshoots, then settles.
+    static var bounce: Animation? {
+        reduced ? nil : .spring(response: 0.6, dampingFraction: 0.62)
+    }
+
+    /// Pressing and releasing a button: squashes fast, springs back with a wobble.
+    static var press: Animation? {
+        reduced ? nil : .spring(response: 0.4, dampingFraction: 0.5)
+    }
+
+    /// Counting a number up: smooth, slows down and lands exactly on the value (never passes it).
+    static var count: Animation? {
+        reduced ? nil : .easeOut(duration: 1.1)
+    }
+}
+
+/// Everything that arrives on screen jumps up with a bounce, one after the other (`delay`).
+struct PopIn: ViewModifier {
+    let delay: Double
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.9)
+            .offset(y: shown ? 0 : 36)
+            .onAppear {
+                guard !shown else { return }
+                withAnimation(Motion.bounce?.delay(delay)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func popIn(delay: Double = 0) -> some View {
+        modifier(PopIn(delay: delay))
+    }
+}
+
+/// Squashes a little while pressed, springs back when let go.
+struct PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.94
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// Like `PressStyle`, and the + also turns a quarter.
+struct PlusPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .rotationEffect(.degrees(configuration.isPressed ? 90 : 0))
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+// MARK: - Category colours
+
+/// One colour per category (light value, brighter dark value). The last one is the neutral grey of "Altro".
+enum CategoryPalette {
+    static let colors: [Color] = [
+        Color(lightHex: 0x2F7A55, darkHex: 0x54A67B),   // 0 Bosco
+        Color(lightHex: 0x2F6DB5, darkHex: 0x5298EB),   // 1 Mare
+        Color(lightHex: 0x8E3F7B, darkHex: 0xC064A8),   // 2 Prugna
+        Color(lightHex: 0xB85C10, darkHex: 0xED8338),   // 3 Ambra
+        Color(lightHex: 0x1F8A8A, darkHex: 0x3FB5B5),   // 4 Petrolio
+        Color(lightHex: 0x9A7A12, darkHex: 0xD2B03C),   // 5 Senape
+        Color(lightHex: 0x5A5FC2, darkHex: 0x8F94F0),   // 6 Indaco
+        Color(lightHex: 0x6E7F2A, darkHex: 0xA3B84A),   // 7 Oliva
+        Color(lightHex: 0x4F6A8A, darkHex: 0x8FA8C8),   // 8 Ardesia
+        Color(lightHex: 0x6F6A63, darkHex: 0xA29E96)    // 9 Neutro (Altro)
+    ]
+
+    /// How many colours a user-made category can get (all but the neutral one).
+    static var pickableCount: Int { colors.count - 1 }
+    static var neutralIndex: Int { colors.count - 1 }
+
+    static func color(_ index: Int) -> Color {
+        guard index >= 0, index < colors.count else { return colors[neutralIndex] }
+        return colors[index]
+    }
+}
+
+extension Category {
+    var tint: Color { CategoryPalette.color(colorIndex) }
+}
+
+extension Subscription {
+    /// The colour of its category (grey when it has none).
+    var tint: Color { category?.tint ?? CategoryPalette.color(-1) }
+}
+
+/// A number that counts up smoothly: change `value` inside `withAnimation` and the digits run.
+struct CountingNumber: View, Animatable {
+    var value: Double
+    var size: CGFloat
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(Money.number(value))
+            .font(AppFont.serif(size))
+            .tracking(-size * 0.01)
+            .monospacedDigit()
     }
 }
 
