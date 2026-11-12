@@ -6,11 +6,15 @@ import SwiftData
 /// Search and filters come in a later step.
 struct HomeView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.modelContext) private var modelContext
     @AppStorage("userName") private var userName = ""
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
 
     @State private var showSettings = false
     @State private var editing: Subscription?
+    /// The row that is swiped open (only one at a time), and the one waiting for "Eliminare?".
+    @State private var openRow: PersistentIdentifier?
+    @State private var deleting: Subscription?
     /// The monthly total as shown on screen: counts up from 0 when the app opens.
     @State private var shownMonthly: Double = 0
 
@@ -49,6 +53,17 @@ struct HomeView: View {
         }
         .sheet(item: $editing) { item in
             SubscriptionFormView(subscription: item)
+        }
+        .confirmationDialog("Eliminare «\(deleting?.name ?? "")»?",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible,
+                            presenting: deleting) { item in
+            Button("Elimina", role: .destructive) {
+                delete(item)
+            }
+            Button("Annulla", role: .cancel) {
+                withAnimation(Motion.bounce) { openRow = nil }
+            }
         }
         .onAppear {
             // The total starts counting up the moment the screen appears, while it is still bouncing in
@@ -136,7 +151,7 @@ struct HomeView: View {
                 Haptics.selection()
                 showSettings = true
             } label: {
-                Image(systemName: "person")
+                Image(systemName: "gearshape")
                     .font(AppFont.sans(17))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
@@ -277,16 +292,34 @@ struct HomeView: View {
             ForEach(Array(sortedSubscriptions.enumerated()), id: \.element.id) { pair in
                 // The first rows arrive one after the other; later ones do not wait.
                 let delay = 0.5 + 0.08 * Double(min(pair.offset, 8))
-                Button {
-                    Haptics.selection()
-                    editing = pair.element
-                } label: {
-                    SubscriptionRow(subscription: pair.element, delay: delay)
+                SwipeToDelete(
+                    isOpen: openRow == pair.element.persistentModelID,
+                    onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
+                    onDelete: { deleting = pair.element }
+                ) {
+                    Button {
+                        Haptics.selection()
+                        editing = pair.element
+                    } label: {
+                        SubscriptionRow(subscription: pair.element, delay: delay)
+                    }
+                    .buttonStyle(PressStyle(scale: 0.97))
                 }
-                .buttonStyle(PressStyle(scale: 0.97))
                 .popIn(delay: delay)
+                .transition(.opacity)
             }
         }
+    }
+
+    /// Deletes for real (after the confirmation) and lets the list close the gap.
+    private func delete(_ item: Subscription) {
+        Haptics.success()
+        withAnimation(Motion.spring) {
+            openRow = nil
+            modelContext.delete(item)
+            try? modelContext.save()
+        }
+        AppLog.info("Abbonamento eliminato (scorrimento)")
     }
 
     // MARK: Empty state

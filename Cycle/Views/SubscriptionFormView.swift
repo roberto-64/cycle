@@ -478,7 +478,7 @@ struct SubscriptionFormView: View {
                     .font(AppFont.sans(15))
                 Spacer()
             }
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.danger)
             .padding(.vertical, Space.s2)
             .contentShape(Rectangle())
         }

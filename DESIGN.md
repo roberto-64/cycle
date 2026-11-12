@@ -139,7 +139,7 @@ No other radii.
 - The centre **+** is a round accent button (56, circle), slightly larger than the tab icons, opens **Nuovo abbonamento** as a sheet. It is the most animated thing in the app (12 Nov 2026): it pops in with a bounce, hops by itself every ~6 s to say "tap me", and when pressed it shrinks to 80% and turns 135° while held, then swings back with a wobble.
 - Tabs: icon 22 over a label (11). The chosen tab turns accent, its icon fills in, grows a little and bounces. Screens not built yet show a plain "Arriva presto." page.
 - Active tab: accent icon + accent label. Inactive: `mut`.
-- **Impostazioni** is reached from the round profile chip at the top right of Home (icon only, no name).
+- **Impostazioni** is reached from the round gear button (`gearshape`, 44, `tag` fill) at the top right of Home (icon only, no name).
 
 ---
 
@@ -153,6 +153,7 @@ No other radii.
 - Then the heading "Prossimi rinnovi" (serif 22) with "in ordine di data" (13, `mut`) at the right.
 - **Search row:** search field (24 radius pill) + filter button + sort button. The field must be able to shrink (`minWidth: 0` equivalent) so the buttons never get cut off.
 - **Subscription rows:** a **ring** (56, 3 thick, `line` track, category colour, round ends) showing how far the current period has run, around a **48 circle** that fills the ring (no rounded square), filled with the pastel category colour at 70% and holding the category icon (22) in the dark ink of that colour. Then name (serif 17) with "Categoria · Mensile" (13, `mut`) under it; at the right the amount (serif 17) and under it when it renews. Renewals within 7 days get a small 8-radius tag filled with the category colour at 20% and `ink` text (13, semibold); later ones are plain 13 `mut`. A thin line separates rows. Paused: ring empty, circle dimmed, "In pausa".
+- **Swipe to delete (12 Nov 2026):** swipe a row to the left and a soft panel (80 wide, as tall as the row minus 8 above and below, radius 16, `tag` fill) with a trash icon (20) and the word "Elimina" (13, semibold) in `Theme.danger` red shows behind it, growing and fading in as you pull (a dark filled circle was rejected as too heavy). The row springs open (88) and rests. A tap on the open row closes it; only one row is open at a time. A long swipe (230+) asks straight away. Deleting always asks first with the usual "Eliminare «Netflix»?" dialog (Elimina destructive / Annulla); Annulla closes the row again; after Elimina the list closes the gap. Vertical scrolling is untouched (only mostly horizontal drags count).
 - **Default sort: Data** (next renewal first). Other sorts: Nome A–Z, Prezzo, Categoria.
 - Filters: Tutti, per categoria, per periodo (mensile/annuale), Attivi/In pausa.
 
@@ -207,7 +208,7 @@ See Empty states.
 
 ## Status and destructive states
 
-- **No red.** The app never uses red for anything.
+- **No red, with one exception (12 Nov 2026): deleting.** The trash icon and the word "Elimina" (the swipe-to-delete panel and the delete row in the edit form) are red (`Theme.danger`, `#C23A30` light, `#FF7066` dark). Nothing else is red; statuses stay icon + word in `ink`/`mut`.
 - Status is told by **shape + word**, not colour alone:
   - Attivo — no mark.
   - In pausa — pause icon + the word "In pausa", `mut` text.
@@ -215,7 +216,7 @@ See Empty states.
   - Scaduto/terminato — dash icon + "Terminato", `mut` text.
   - Prova gratuita — tag "Prova" with the days left.
 - Caution (sand): `#A8742A` on light (3.6:1, so only with an icon and a word, never alone), `#E0AA55` on dark (8.9:1). Used for "price changed" and "trial ending" notes.
-- **Elimina:** an ink-coloured row with a trash icon and the word. It always asks first with a confirmation dialog: title "Eliminare «Netflix»?", buttons "Elimina" (destructive role) and "Annulla".
+- **Elimina:** a row with a trash icon and the word, in red (`Theme.danger`, like the swipe action). It always asks first with a confirmation dialog: title "Eliminare «Netflix»?", buttons "Elimina" (destructive role) and "Annulla".
 
 ## Icons
 
@@ -263,7 +264,7 @@ Every list has one. Layout: centred, simple line icon (44 pt, `mut`), a serif 22
 
 - [ ] Light mode and dark mode both checked; accent checked in at least Bosco and Nero.
 - [ ] Every colour is a token, every size/spacing/radius is from the lists above.
-- [ ] No shadows, gradients, cards or red anywhere.
+- [ ] No shadows, gradients, cards or red anywhere (except the red delete icon and word in the swipe action).
 - [ ] Nothing touches a separator line; no double lines.
 - [ ] Amounts are serif, monospaced digits, single line.
 - [ ] Every string comes from the catalogue, in Italian and English.

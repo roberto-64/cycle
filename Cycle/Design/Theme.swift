@@ -42,6 +42,8 @@ enum Theme {
                             dark: UIColor(white: 1, alpha: 0.12))
     /// Text on an accent-coloured button.
     static let btnFg = Color(lightHex: 0xFFFFFF, darkHex: 0x0C1711)
+    /// Red, used ONLY for deleting (the swipe action and its confirmation): the one exception to "no red".
+    static let danger = Color(lightHex: 0xC23A30, darkHex: 0xFF7066)
 }
 
 /// Spacing: the 8-pt scale. Nothing else.
