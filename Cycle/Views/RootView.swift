@@ -10,6 +10,9 @@ struct RootView: View {
     /// How many items there were when the app last left the screen (for the missing-data alarm).
     @AppStorage("knownEntryCount") private var knownCount = 0
 
+    /// Charges that have not been confirmed yet (the number on the Pagamenti tab).
+    @Query(filter: #Predicate<Payment> { $0.isPaid == false }) private var unpaid: [Payment]
+
     @State private var tab: AppTab = .home
     /// The screens opened so far. A screen is only built the first time you open it, so its entrance animation
     /// plays once (Home when the app starts, the others the first time you visit them) and never again.
@@ -24,7 +27,7 @@ struct RootView: View {
             screens
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            CycleTabBar(selection: $tab, onAdd: openNew)
+            CycleTabBar(selection: $tab, badges: [.payments: pendingCount], onAdd: openNew)
         }
         .sheet(isPresented: $showNew) {
             SubscriptionFormView()
@@ -73,17 +76,30 @@ struct RootView: View {
                     .allowsHitTesting(tab == .calendar)
                     .accessibilityHidden(tab != .calendar)
             }
-            ForEach([AppTab.stats, .payments].filter { visited.contains($0) }) { item in
-                ComingSoonView(tab: item)
-                    .opacity(tab == item ? 1 : 0)
-                    .allowsHitTesting(tab == item)
-                    .accessibilityHidden(tab != item)
+            if visited.contains(.stats) {
+                ComingSoonView(tab: .stats)
+                    .opacity(tab == .stats ? 1 : 0)
+                    .allowsHitTesting(tab == .stats)
+                    .accessibilityHidden(tab != .stats)
+            }
+            if visited.contains(.payments) {
+                PaymentsView()
+                    .opacity(tab == .payments ? 1 : 0)
+                    .allowsHitTesting(tab == .payments)
+                    .accessibilityHidden(tab != .payments)
             }
         }
         .animation(Motion.spring, value: tab)
         .onChange(of: tab) { _, new in
             visited.insert(new)
         }
+    }
+
+    /// Unpaid charges that have already come due.
+    private var pendingCount: Int {
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date.now)) ?? Date.now
+        return unpaid.filter { $0.dueDate < tomorrow }.count
     }
 
     private func openNew() {
@@ -95,6 +111,8 @@ struct RootView: View {
     /// Runs when the app opens or comes back to the front.
     private func appBecameActive() {
         checkWipe()
+        // New renewals since the last time become "da confermare" (before the backup, so it includes them).
+        PaymentService.sync(modelContext)
         AutoBackup.runIfDue(modelContext)
         Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
     }

@@ -146,7 +146,7 @@ No other radii.
 ## Screens
 
 ### Home
-- Top: eyebrow (13, `mut`, sentence case): profile name · today's date ("Personale · mercoledì 11 novembre"), 8 below it the greeting title (serif 32, "Ciao, Roberto"). The profile button is **icon only, accent colour, no background or border**, at the right; it never pushes the title to a second line.
+- Top: eyebrow (13, `mut`, sentence case): today's date ("mercoledì 11 novembre"; the "Personale ·" profile label was removed, there are no profiles yet), 8 below it the greeting title (serif 32, "Ciao, Roberto"). The profile button is **icon only, accent colour, no background or border**, at the right; it never pushes the title to a second line.
 - **Hero (12 Nov 2026, replaces the 2×2 totals grid):** 32 below the header, label "Spesa mensile" (13, `mut`), then the monthly total as a big serif number (64) with a 32 `€` in `mut` in front, then "€ 1.036,32 all’anno · 6 abbonamenti" (15, `mut`). The number counts up from 0 when the screen opens (smooth ease-out, 1.1 s, it **never passes** the final value).
 - **Category bar:** 24 below, a 20-high bar in the style of the app icon (12 Nov 2026): flat solid pieces, corner radius 6, 3 gap, one per category, as wide as its share of the monthly spending, in the category's pastel colour, each with one soft neutral shadow (black 22% in light, 60% in dark; blur 4, 3 down; no coloured glow, no gloss). Under it a legend of the three biggest categories (dot 8, name 13 `ink`, amount 13 `mut`) plus "Altre N" for the rest. Paused subscriptions and running trials are left out, like in the total.
 - **Upcoming strip:** a flat 16-radius band filled with the accent at 16%, clock icon, "2 rinnovi nei prossimi 7 giorni" (15, semibold), the sum of those renewals at the right (serif 17). Hidden when there are none.
@@ -172,8 +172,14 @@ No other radii.
 - Numbers never wrap (`€ 178,91` stays on one line).
 
 ### Pagamenti
-- List of past and upcoming payments grouped by month (month header: serif 17).
-- Row: logo tile, name, date (13 `mut`), amount at the right. Upcoming ones carry the tag "Prossimo".
+- **Payments to confirm (built 12 Nov 2026).** Each time a subscription renews, a payment for that day is created as "da confermare"; the person confirms it when the money has really gone. Nothing is ever marked paid by itself. Charges are only created from the day the subscription was added to the app (a Netflix from 2019 does not show years of old payments), only up to today, never for paused subscriptions or inside a free trial. A still-unpaid payment follows its subscription (edited date/cycle removes days that are no longer renewals; a new price updates the amount); paid ones are never touched. Created when the app opens or returns to the front, and after saving a subscription.
+- Title "Pagamenti" (serif 32) with "N da confermare · € total" under it ("Tutto confermato" when none).
+- **Da confermare** (top, oldest first): rows with the pastel category circle (40), name, "12 nov · ieri" (13, `mut`), amount, and a mark on the right (empty ring = waiting; filled accent tick = confirmed, 44 touch area). Hint under the title while any are waiting: "Tieni premuta una riga per confermarla". "Conferma tutti" pill in the header when there are two or more.
+- **Hold to confirm (copied from the JustDid feel):** hold the WHOLE row for 0.7 s. An accent fill (45%) rises from the bottom with a bright 2pt top edge, the row squashes slightly (0.985), and the phone buzzes with rigid taps that get stronger as it fills; at the top a heavy tap, a small pulse (1.03) and the success haptic. Let go early and the fill drains back (`Motion.snap`), nothing is confirmed. A confirmed row **stays in Da confermare** with a lighter accent wash (22%), the detail line turns accent ("1 nov · confermato") and the tick is filled; it only moves to its month the next time the app starts. Tap the tick to take the confirmation back. VoiceOver gets a "Conferma pagamento" action.
+- **Prossimi 30 giorni:** each subscription's next renewal within 30 days, information only (no button). The earlier idea of a "Prossimo" tag was dropped: the section title says it.
+- **History:** one group per month ("Novembre 2026", with total and count), confirmed payments newest first (those confirmed since the app started stay in Da confermare until the next start); tap a filled tick to take a confirmation back.
+- **Tab badge:** the Pagamenti tab shows an accent capsule with the number of payments waiting (99+ max), popping in with a bounce.
+- Not built yet: skipping a payment that was never made (cancelled subscription: pause or delete the subscription for now); editing the amount of a single payment.
 
 ### Dettaglio abbonamento
 - Big logo tile, name (serif 28), amount + period (serif 32).

@@ -29,6 +29,8 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// Thin line on top, `bg` fill, flat. The active tab is accent, the others `mut`.
 struct CycleTabBar: View {
     @Binding var selection: AppTab
+    /// A small number on a tab (Pagamenti: how many payments wait for confirmation).
+    var badges: [AppTab: Int] = [:]
     let onAdd: () -> Void
 
     var body: some View {
@@ -50,7 +52,7 @@ struct CycleTabBar: View {
     }
 
     private func tabButton(_ item: AppTab) -> some View {
-        TabBarItem(tab: item, isSelected: selection == item) {
+        TabBarItem(tab: item, isSelected: selection == item, badge: badges[item] ?? 0) {
             guard selection != item else { return }
             Haptics.selection()
             selection = item
@@ -63,6 +65,7 @@ struct CycleTabBar: View {
 struct TabBarItem: View {
     let tab: AppTab
     let isSelected: Bool
+    var badge: Int = 0
     let action: () -> Void
     @Environment(\.appAccent) private var accent
 
@@ -74,6 +77,19 @@ struct TabBarItem: View {
                     .symbolVariant(isSelected ? .fill : .none)
                     .symbolEffect(.bounce, value: isSelected)
                     .frame(width: 28, height: 28)
+                    .overlay(alignment: .topTrailing) {
+                        if badge > 0 {
+                            Text(badge > 99 ? "99+" : "\(badge)")
+                                .font(AppFont.sans(11, .semibold))
+                                .foregroundStyle(Theme.btnFg)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 18)
+                                .background(accent.color, in: Capsule())
+                                .offset(x: 10, y: -5)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .animation(Motion.bounce, value: badge)
                     .scaleEffect(isSelected ? 1.12 : 1)
                     .offset(y: isSelected ? -2 : 0)
                 Text(tab.title)
@@ -85,7 +101,7 @@ struct TabBarItem: View {
             .animation(Motion.bounce, value: isSelected)
         }
         .buttonStyle(PressStyle(scale: 0.9))
-        .accessibilityLabel(tab.title)
+        .accessibilityLabel(badge > 0 ? "\(tab.title), \(badge) da confermare" : tab.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

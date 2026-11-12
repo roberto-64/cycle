@@ -139,7 +139,7 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: Space.s1) {
             VStack(alignment: .leading, spacing: Space.s1) {
-                Text("Personale · " + dateText)
+                Text(dateText)
                     .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
                 Text(greeting)

@@ -619,6 +619,8 @@ struct SubscriptionFormView: View {
         target.reminderDaysBefore = reminderDays
         target.notes = notes
         try? modelContext.save()
+        // A changed date, cycle or price changes what is "da confermare"; a new subscription due today shows up now.
+        PaymentService.sync(modelContext)
         AppLog.info(isEditing ? "Abbonamento modificato" : "Abbonamento aggiunto")
         Haptics.success()
 
