@@ -116,19 +116,29 @@ struct SwipeToDelete<Content: View>: View {
     /// With two buttons they share the width equally, the extra one on the left.
     private var deletePanel: some View {
         let popped = -offset >= reveal * 0.5
-        return HStack(spacing: secondary == nil ? 0 : buttonGap) {
+        // The buttons get EXACT widths from the panel width. (Letting them size themselves made each one at least
+        // as wide as its label, so with the row closed the panel spilled out past the right edge of the screen.)
+        let panelWidth = max(0, -offset - gap)
+        let count: CGFloat = secondary == nil ? 1 : 2
+        let spacing: CGFloat = secondary == nil ? 0 : buttonGap
+        let buttonWidth = max(0, (panelWidth - spacing * (count - 1)) / count)
+        return HStack(spacing: spacing) {
             if let secondary {
-                panelButton(title: secondary.title, symbol: secondary.symbol, tint: secondary.tint, popped: popped) {
+                panelButton(title: secondary.title, symbol: secondary.symbol, tint: secondary.tint,
+                            popped: popped, width: buttonWidth) {
                     Haptics.soft(0.5)
                     secondary.perform()
                 }
             }
-            panelButton(title: "Elimina", symbol: "trash", tint: Theme.danger, popped: popped) {
+            panelButton(title: "Elimina", symbol: "trash", tint: Theme.danger,
+                        popped: popped, width: buttonWidth) {
                 Haptics.soft(0.5)
                 onDelete()
             }
         }
-        .frame(width: max(0, -offset - gap))
+        .frame(width: panelWidth)
+        // Nothing may show outside the panel's own width (it is 0 while the row is closed).
+        .clipped()
         .frame(maxHeight: .infinity)
         // It never touches the row's separator line (8 clear above and below).
         .padding(.vertical, Space.s1)
@@ -136,7 +146,7 @@ struct SwipeToDelete<Content: View>: View {
         .accessibilityHidden(true)
     }
 
-    private func panelButton(title: String, symbol: String, tint: Color, popped: Bool,
+    private func panelButton(title: String, symbol: String, tint: Color, popped: Bool, width: CGFloat,
                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
@@ -154,7 +164,8 @@ struct SwipeToDelete<Content: View>: View {
                 .scaleEffect(popped ? 1 : 0.7)
                 .animation(Motion.bounce, value: popped)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: width)
+            .frame(maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
         }
         .buttonStyle(.plain)
