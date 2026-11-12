@@ -245,7 +245,7 @@ Every list has one. Layout: centred, simple line icon (44 pt, `mut`), a serif 22
 ## Motion and haptics
 
 - Springs only for UI changes: `.spring(response: 0.35, dampingFraction: 0.85)` for everyday changes; no linear or ease-in-out. Two exceptions: **counting a number up** uses a plain ease-out (it must land exactly on the value without passing it), and Reduce Motion (below).
-- **Springy and bouncy on purpose (12 Nov 2026):** things arriving on screen jump up with a bounce (`Motion.bounce`, response 0.6, damping 0.62), one after the other (about 0.08 s apart). The category bar springs open from the left; the ring on each row draws with the same spring. Buttons and rows squash when pressed and spring back with a wobble (`Motion.press`, damping 0.5); the + also turns a quarter. A "tra 5 giorni" style tag wiggles once every few seconds.
+- **Springy and bouncy on purpose (12 Nov 2026):** things arriving on screen jump up with a bounce (`Motion.bounce`, response 0.6, damping 0.62), one after the other (about 0.08 s apart). The category bar glides open from the left with a spring that does NOT overshoot (`Motion.glide`; an overshoot stretched it past the screen edge); the ring on each row draws with the same spring. Buttons and rows squash when pressed and spring back with a wobble (`Motion.press`, damping 0.5); the + also turns a quarter. A "tra 5 giorni" style tag wiggles once every few seconds.
 - Tab change, filter change, sort change: cross-fade with the spring.
 - Sheets use the system presentation.
 - Haptics: `.selection` on chip/segment changes, `.light` impact on tapping the +, `.success` notification on saving, `.warning` when the delete confirmation appears. Nothing else vibrates.

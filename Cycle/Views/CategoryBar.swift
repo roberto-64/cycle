@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The split bar under the monthly total: one rounded segment per category, as wide as its share
 /// of the spending, in the category's colour (the same colours as the app icon). The segments
-/// spring open from the left, one after the other.
+/// glide open from the left, one after the other (no overshoot: it must not stretch past the screen edge).
 struct CategoryBar: View {
     struct Segment: Identifiable {
         let id: Int
@@ -26,11 +26,12 @@ struct CategoryBar: View {
                         .fill(segment.color)
                         .frame(width: max(4, usable * CGFloat(segment.weight / total)))
                         .scaleEffect(x: grown ? 1 : 0.001, y: 1, anchor: .leading)
-                        .animation(Motion.bounce?.delay(delay + 0.08 * Double(segment.id)), value: grown)
+                        .animation(Motion.glide?.delay(delay + 0.08 * Double(segment.id)), value: grown)
                 }
             }
         }
         .frame(height: 16)
+        .clipped()   // whatever happens, the bar never draws outside its own width
         .onAppear { grown = true }
     }
 }

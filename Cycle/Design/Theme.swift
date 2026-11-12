@@ -135,6 +135,12 @@ enum Motion {
         reduced ? nil : .spring(response: 0.6, dampingFraction: 0.62)
     }
 
+    /// Smooth spring with NO overshoot: for things that must not go past their final size or position
+    /// (the category bar would otherwise stretch beyond the screen edge before settling).
+    static var glide: Animation? {
+        reduced ? nil : .spring(response: 0.7, dampingFraction: 1)
+    }
+
     /// Pressing and releasing a button: squashes fast, springs back with a wobble.
     static var press: Animation? {
         reduced ? nil : .spring(response: 0.4, dampingFraction: 0.5)
