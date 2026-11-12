@@ -295,20 +295,27 @@ struct HomeView: View {
                 SwipeToDelete(
                     isOpen: openRow == pair.element.persistentModelID,
                     onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
-                    onDelete: { deleting = pair.element }
-                ) {
-                    Button {
-                        Haptics.selection()
-                        editing = pair.element
-                    } label: {
-                        SubscriptionRow(subscription: pair.element, delay: delay)
+                    onDelete: { deleting = pair.element },
+                    onTap: {
+                        // With another row swiped open, a tap only closes it.
+                        if openRow != nil {
+                            withAnimation(Motion.bounce) { openRow = nil }
+                        } else {
+                            Haptics.selection()
+                            editing = pair.element
+                        }
                     }
-                    .buttonStyle(PressStyle(scale: 0.97))
+                ) {
+                    SubscriptionRow(subscription: pair.element, delay: delay)
                 }
                 .popIn(delay: delay)
-                .transition(.opacity)
+                // New rows grow in, deleted rows shrink away, the others slide to fill the gap.
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.9).combined(with: .opacity),
+                    removal: .scale(scale: 0.9).combined(with: .opacity)))
             }
         }
+        .animation(Motion.bounce, value: sortedSubscriptions.map(\.persistentModelID))
     }
 
     /// Deletes for real (after the confirmation) and lets the list close the gap.

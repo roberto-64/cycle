@@ -11,6 +11,10 @@ struct RootView: View {
     @AppStorage("knownEntryCount") private var knownCount = 0
 
     @State private var tab: AppTab = .home
+    /// Goes up every time you come back to Home, which builds it again so it bounces in and counts up anew.
+    @State private var homeVisit = 0
+    /// Same for Calendario: the bars grow up and the rows pop in each time you open it.
+    @State private var calendarVisit = 0
     @State private var showNew = false
     @State private var wipeAlarm: WipeAlarm?
     @State private var restoreFailed = false
@@ -56,22 +60,35 @@ struct RootView: View {
         }
     }
 
-    /// All four screens stay alive and the chosen one fades in (so Home does not count up again every time
-    /// you come back to it).
+    /// The other screens stay alive and the chosen one fades in with a small rise. Home is built again every
+    /// time you come back to it (`homeVisit`), so its things bounce in one after the other and the total
+    /// counts up again.
     private var screens: some View {
         ZStack {
             HomeView(onAdd: openNew)
+                .id(homeVisit)
                 .opacity(tab == .home ? 1 : 0)
                 .allowsHitTesting(tab == .home)
                 .accessibilityHidden(tab != .home)
-            ForEach([AppTab.calendar, .stats, .payments]) { item in
+            CalendarView()
+                .id(calendarVisit)
+                .opacity(tab == .calendar ? 1 : 0)
+                .offset(y: tab == .calendar ? 0 : 16)
+                .allowsHitTesting(tab == .calendar)
+                .accessibilityHidden(tab != .calendar)
+            ForEach([AppTab.stats, .payments]) { item in
                 ComingSoonView(tab: item)
                     .opacity(tab == item ? 1 : 0)
+                    .offset(y: tab == item ? 0 : 16)
                     .allowsHitTesting(tab == item)
                     .accessibilityHidden(tab != item)
             }
         }
         .animation(Motion.spring, value: tab)
+        .onChange(of: tab) { old, new in
+            if new == .home && old != .home { homeVisit += 1 }
+            if new == .calendar && old != .calendar { calendarVisit += 1 }
+        }
     }
 
     private func openNew() {
