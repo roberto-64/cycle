@@ -10,7 +10,8 @@ import SwiftData
 /// - Charges are only created from the day the subscription was added to the app (`createdAt`) onwards, so a
 ///   Netflix that started in 2019 does not suddenly show years of unconfirmed payments.
 /// - Only dates up to and including today (a charge in the future is not "to confirm" yet).
-/// - Paused subscriptions and charges inside a free trial create nothing.
+/// - Paused subscriptions and charges inside a free trial create nothing. An interrupted subscription creates
+///   nothing after the day it was interrupted (a payment that is already there stays, so it can still be confirmed).
 /// - Running it twice changes nothing (one payment per subscription per day).
 /// - A payment that is still unpaid follows its subscription: if the date or cycle is edited so that the day is
 ///   no longer a renewal, it is removed, and if the price changes the amount follows. Paid ones are never touched.
@@ -31,11 +32,13 @@ enum PaymentService {
                 trialEndDay = calendar.startOfDay(for: end)
             }
 
-            // Every renewal day from the first payment up to today.
+            // Every renewal day from the first payment up to today (or up to the day it was interrupted).
+            let lastDay = sub.endedAt.map { calendar.startOfDay(for: $0) }
             var scheduleDays = Set<Date>()
             var n = 0
             var date = sub.firstPaymentDate
             while date < tomorrow && n < 5000 {
+                if let lastDay, calendar.startOfDay(for: date) > lastDay { break }
                 scheduleDays.insert(calendar.startOfDay(for: date))
                 n += 1
                 date = sub.renewalDate(n, calendar: calendar)

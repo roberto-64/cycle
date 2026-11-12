@@ -1,7 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// Swipe a list row to the left to show a soft panel with a red trash icon and the word "Elimina" behind it.
+/// A second button next to "Elimina" in the swipe panel (for example "Interrompi" or "Riattiva").
+struct SwipeAction {
+    let title: String
+    let symbol: String
+    let tint: Color
+    let perform: () -> Void
+}
+
+/// Swipe a list row to the left to show a soft panel with a red trash icon and the word "Elimina" behind it,
+/// and optionally a second soft button (`secondary`) to its left.
 /// Copied from how Scoot does it (WhatsApp style): the page does not scroll while the row is dragged sideways,
 /// a flick opens or closes it, pulling past the end stretches with resistance, and it settles with a bounce.
 /// Tapping the panel calls `onDelete`; deleting itself is never done here, the parent asks "Eliminare «…»?" first.
@@ -13,6 +22,8 @@ struct SwipeToDelete<Content: View>: View {
     /// Whether the row is resting open (owned by the parent, so that only one row is open at a time).
     let isOpen: Bool
     let onOpenChange: (Bool) -> Void
+    /// Optional extra button shown to the left of "Elimina" (Home: "Interrompi"; Interrotti: "Riattiva").
+    var secondary: SwipeAction? = nil
     /// Called when the panel is tapped: the parent asks "Eliminare «…»?".
     let onDelete: () -> Void
     /// A plain tap on the row when it is closed (while open, a tap just closes it).
@@ -26,8 +37,10 @@ struct SwipeToDelete<Content: View>: View {
     @State private var lastDragEnd: Date = .distantPast
 
     /// How far the row slides, and the clear space between the sliding row and the panel.
-    private let reveal: CGFloat = 88
+    /// One button: 8 + 72. Two buttons: 8 + 76 + 6 + 76.
+    private var reveal: CGFloat { secondary == nil ? 88 : 166 }
     private let gap: CGFloat = 8
+    private let buttonGap: CGFloat = 6
 
     /// Resistance when pulling past the end of the panel.
     private func rubber(_ x: CGFloat) -> CGFloat {
@@ -92,37 +105,59 @@ struct SwipeToDelete<Content: View>: View {
                 )
             )
             .accessibilityAction(named: "Elimina") { onDelete() }
+            .accessibilityActions {
+                if let secondary {
+                    Button(secondary.title) { secondary.perform() }
+                }
+            }
     }
 
-    /// The soft panel: it stretches with the row, the icon pops once the row is far enough to stay open.
+    /// The soft panel: it stretches with the row, the icons pop once the row is far enough to stay open.
+    /// With two buttons they share the width equally, the extra one on the left.
     private var deletePanel: some View {
-        Button {
-            Haptics.warning()
-            onDelete()
-        } label: {
-            ZStack {
-                RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
-                    .fill(Theme.tag)
-                VStack(spacing: Space.s0) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 20, weight: .regular))
-                    Text("Elimina")
-                        .font(AppFont.sans(13, .semibold))
+        let popped = -offset >= reveal * 0.5
+        return HStack(spacing: secondary == nil ? 0 : buttonGap) {
+            if let secondary {
+                panelButton(title: secondary.title, symbol: secondary.symbol, tint: secondary.tint, popped: popped) {
+                    Haptics.soft(0.5)
+                    secondary.perform()
                 }
-                .fixedSize()
-                .foregroundStyle(Theme.danger)
-                .scaleEffect(-offset >= reveal * 0.5 ? 1 : 0.7)
-                .animation(Motion.bounce, value: -offset >= reveal * 0.5)
             }
-            .frame(width: max(0, -offset - gap))
-            .frame(maxHeight: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+            panelButton(title: "Elimina", symbol: "trash", tint: Theme.danger, popped: popped) {
+                Haptics.soft(0.5)
+                onDelete()
+            }
         }
-        .buttonStyle(.plain)
+        .frame(width: max(0, -offset - gap))
+        .frame(maxHeight: .infinity)
         // It never touches the row's separator line (8 clear above and below).
         .padding(.vertical, Space.s1)
         .allowsHitTesting(isOpen)
         .accessibilityHidden(true)
+    }
+
+    private func panelButton(title: String, symbol: String, tint: Color, popped: Bool,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
+                    .fill(Theme.tag)
+                VStack(spacing: Space.s0) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 20, weight: .regular))
+                    Text(title)
+                        .font(AppFont.sans(13, .semibold))
+                        .lineLimit(1)
+                }
+                .fixedSize()
+                .foregroundStyle(tint)
+                .scaleEffect(popped ? 1 : 0.7)
+                .animation(Motion.bounce, value: popped)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 

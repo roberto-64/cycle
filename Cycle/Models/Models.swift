@@ -77,6 +77,9 @@ final class Subscription {
     var isTrial: Bool = false
     var trialEndDate: Date?
     var createdAt: Date = Date.now
+    /// When the subscription was interrupted (cancelled), or nil while it is running. An interrupted subscription
+    /// leaves Home, Calendario and the totals, but its past payments stay in the statistics.
+    var endedAt: Date?
 
     var category: Category?
 
@@ -98,6 +101,12 @@ final class Subscription {
     }
 
     // MARK: Derived values
+
+    /// True once it has been interrupted (see `endedAt`).
+    var isInterrupted: Bool { endedAt != nil }
+
+    /// Counts in the lists, totals, calendar and new payments: neither paused nor interrupted.
+    var isActive: Bool { !isPaused && endedAt == nil }
 
     /// What this subscription costs per month, in cents (may have decimals).
     var monthlyCents: Double {

@@ -15,6 +15,9 @@ struct HomeView: View {
     /// The row that is swiped open (only one at a time), and the one waiting for "Eliminare?".
     @State private var openRow: PersistentIdentifier?
     @State private var deleting: Subscription?
+    /// The one waiting for "Interrompere?", and whether the Interrotti list at the bottom is open.
+    @State private var stopping: Subscription?
+    @State private var showInterrupted = false
     /// The monthly total as shown on screen: counts up from 0 when the app opens.
     @State private var shownMonthly: Double = 0
 
@@ -30,7 +33,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    if subscriptions.isEmpty {
+                    if activeSubscriptions.isEmpty {
                         emptyState
                     } else {
                         hero
@@ -43,9 +46,26 @@ struct HomeView: View {
                         listHeader
                         list
                     }
+                    if !interrupted.isEmpty {
+                        interruptedSection
+                    }
                 }
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
+            }
+            // "Interrompere?" (a second dialog, on the scroll view so the two never compete).
+            .confirmationDialog("Interrompere «\(stopping?.name ?? "")»?",
+                                isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
+                                titleVisibility: .visible,
+                                presenting: stopping) { item in
+                Button("Interrompi") {
+                    stop(item)
+                }
+                Button("Annulla", role: .cancel) {
+                    withAnimation(Motion.bounce) { openRow = nil }
+                }
+            } message: { _ in
+                Text("Non sarà più contato nei totali e nel calendario. Lo storico resta nelle statistiche.")
             }
         }
         .sheet(isPresented: $showSettings) {
@@ -64,6 +84,8 @@ struct HomeView: View {
             Button("Annulla", role: .cancel) {
                 withAnimation(Motion.bounce) { openRow = nil }
             }
+        } message: { _ in
+            Text("Verrà eliminato anche tutto il suo storico dei pagamenti.")
         }
         .onAppear {
             // The total starts counting up the moment the screen appears, while it is still bouncing in
@@ -77,9 +99,21 @@ struct HomeView: View {
 
     // MARK: Numbers
 
+    /// Everything that has not been interrupted (those live in the Interrotti list at the bottom).
+    private var activeSubscriptions: [Subscription] {
+        subscriptions.filter { $0.endedAt == nil }
+    }
+
+    /// Interrupted subscriptions, the most recently interrupted first.
+    private var interrupted: [Subscription] {
+        subscriptions
+            .filter { $0.endedAt != nil }
+            .sorted { ($0.endedAt ?? .distantPast) > ($1.endedAt ?? .distantPast) }
+    }
+
     /// Paused subscriptions and running free trials cost nothing, so they are left out of the totals.
     private var counted: [Subscription] {
-        subscriptions.filter { !$0.isPaused && !$0.isInTrialNow }
+        activeSubscriptions.filter { !$0.isPaused && !$0.isInTrialNow }
     }
 
     private var monthlyCents: Double {
@@ -92,12 +126,12 @@ struct HomeView: View {
 
     /// Renewals within the next week (paused ones do not renew).
     private var upcoming: [Subscription] {
-        subscriptions.filter { !$0.isPaused && $0.daysUntilRenewal() <= upcomingDays }
+        activeSubscriptions.filter { !$0.isPaused && $0.daysUntilRenewal() <= upcomingDays }
     }
 
     /// Default order: the next renewal first.
     private var sortedSubscriptions: [Subscription] {
-        subscriptions.sorted { $0.nextRenewal() < $1.nextRenewal() }
+        activeSubscriptions.sorted { $0.nextRenewal() < $1.nextRenewal() }
     }
 
     /// What each category costs per month, biggest first (drives the bar and the legend).
@@ -295,6 +329,8 @@ struct HomeView: View {
                 SwipeToDelete(
                     isOpen: openRow == pair.element.persistentModelID,
                     onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
+                    secondary: SwipeAction(title: "Interrompi", symbol: "stop.circle", tint: Theme.ink,
+                                           perform: { stopping = pair.element }),
                     onDelete: { deleting = pair.element },
                     onTap: {
                         Haptics.selection()
@@ -315,13 +351,96 @@ struct HomeView: View {
 
     /// Deletes for real (after the confirmation) and lets the list close the gap.
     private func delete(_ item: Subscription) {
-        Haptics.success()
+        Haptics.soft(0.6)
         withAnimation(Motion.spring) {
             openRow = nil
             modelContext.delete(item)
             try? modelContext.save()
         }
         AppLog.info("Abbonamento eliminato (scorrimento)")
+    }
+
+    /// Interrupts for real (after the confirmation): it leaves the lists and totals, its history stays.
+    private func stop(_ item: Subscription) {
+        Haptics.soft(0.6)
+        withAnimation(Motion.spring) {
+            openRow = nil
+            item.endedAt = Date.now
+            showInterrupted = true
+        }
+        try? modelContext.save()
+        PaymentService.sync(modelContext)
+        AppLog.info("Abbonamento interrotto (scorrimento)")
+    }
+
+    /// Brings an interrupted subscription back. Its charges start again from today, so the months it was
+    /// interrupted never turn into payments "da confermare".
+    private func reactivate(_ item: Subscription) {
+        Haptics.soft(0.6)
+        withAnimation(Motion.spring) {
+            openRow = nil
+            item.endedAt = nil
+            item.createdAt = Date.now
+        }
+        try? modelContext.save()
+        PaymentService.sync(modelContext)
+        AppLog.info("Abbonamento riattivato")
+    }
+
+    // MARK: Interrotti
+
+    /// A quiet list at the very bottom: tap the title to open it. Rows swipe too: Riattiva and Elimina.
+    private var interruptedSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                Haptics.selection()
+                withAnimation(Motion.bounce) { showInterrupted.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s1) {
+                    Text("Interrotti")
+                        .serif(22)
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text("\(interrupted.count)")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.mut)
+                        .rotationEffect(.degrees(showInterrupted ? 90 : 0))
+                }
+                .padding(.top, Space.s4)
+                .padding(.bottom, Space.s1)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.98))
+            .popIn(delay: 0.5)
+
+            if showInterrupted {
+                VStack(spacing: 0) {
+                    ForEach(interrupted, id: \.id) { item in
+                        SwipeToDelete(
+                            isOpen: openRow == item.persistentModelID,
+                            onOpenChange: { open in openRow = open ? item.persistentModelID : nil },
+                            secondary: SwipeAction(title: "Riattiva", symbol: "arrow.uturn.backward",
+                                                   tint: accent.color, perform: { reactivate(item) }),
+                            onDelete: { deleting = item },
+                            onTap: {
+                                Haptics.selection()
+                                editing = item
+                            }
+                        ) {
+                            InterruptedRow(subscription: item)
+                        }
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.9).combined(with: .opacity)))
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(Motion.bounce, value: interrupted.map(\.persistentModelID))
     }
 
     // MARK: Empty state

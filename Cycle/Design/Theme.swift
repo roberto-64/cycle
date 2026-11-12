@@ -286,6 +286,12 @@ enum Haptics {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
+    /// A gentle tap (soft impact style) for actions that used to use the strong notification buzz,
+    /// like tapping Elimina. `intensity` is 0...1.
+    static func soft(_ intensity: CGFloat = 0.5) {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: intensity)
+    }
+
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

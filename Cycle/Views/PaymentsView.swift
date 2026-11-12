@@ -58,7 +58,7 @@ struct PaymentsView: View {
 
     private func upcomingItems() -> [Upcoming] {
         var items: [(Subscription, Date)] = []
-        for sub in subscriptions where !sub.isPaused {
+        for sub in subscriptions where sub.isActive {
             let date = sub.nextRenewal(calendar: calendar)
             let n = daysFromToday(date)
             if n >= 1 && n <= 30 { items.append((sub, date)) }
@@ -166,11 +166,14 @@ struct PaymentsView: View {
                     .buttonStyle(PressStyle())
                 }
             }
+            // A fixed minimum height: the pill coming and going must never move the rows below.
+            .frame(minHeight: 34)
             .padding(.top, Space.s4)
             .padding(.bottom, Space.s0)
             .popIn(delay: 0.1)
 
-            if !waiting.isEmpty {
+            // Stays (like confirmed rows) until the app restarts, so nothing jumps when you confirm the last one.
+            if !pending.isEmpty {
                 Text("Tieni premuta una riga per confermarla")
                     .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
@@ -472,17 +475,18 @@ private struct PaymentRowView: View {
         onHoldConfirm?()
     }
 
-    /// A buzz that gets stronger while the row fills: a quick run of small taps, rising in strength.
+    /// A soft purr that gets a little stronger while the row fills: a quick run of small taps.
     private func startBuzz() {
         hapticTask?.cancel()
         hapticTask = Task { @MainActor in
-            let generator = UIImpactFeedbackGenerator(style: .rigid)
+            // The softest impact style, light and slowly rising (about 0.12 to 0.45), so it purrs rather than buzzes.
+            let generator = UIImpactFeedbackGenerator(style: .soft)
             generator.prepare()
             var step = 0
-            while !Task.isCancelled && step < 17 {
-                generator.impactOccurred(intensity: min(1, 0.25 + 0.045 * Double(step)))
+            while !Task.isCancelled && step < 14 {
+                generator.impactOccurred(intensity: min(1, 0.12 + 0.025 * Double(step)))
                 step += 1
-                try? await Task.sleep(nanoseconds: 40_000_000)
+                try? await Task.sleep(nanoseconds: 50_000_000)
             }
         }
     }

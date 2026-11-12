@@ -67,7 +67,7 @@ struct CalendarView: View {
         let start = today
         let end = monthStart(12)
         var found: [(Subscription, Date, Bool)] = []
-        for sub in subscriptions where !sub.isPaused {
+        for sub in subscriptions where sub.isActive {
             var n = 0
             var date = sub.firstPaymentDate
             while date < start && n < 5000 {

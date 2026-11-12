@@ -131,6 +131,8 @@ struct SubscriptionFormView: View {
                 deleteSubscription()
             }
             Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Verrà eliminato anche tutto il suo storico dei pagamenti.")
         }
     }
 
@@ -468,7 +470,7 @@ struct SubscriptionFormView: View {
 
     private var deleteRow: some View {
         Button {
-            Haptics.warning()
+            Haptics.soft(0.5)
             confirmDelete = true
         } label: {
             HStack(spacing: Space.s2) {

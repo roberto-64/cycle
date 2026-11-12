@@ -77,7 +77,7 @@ struct RootView: View {
                     .accessibilityHidden(tab != .calendar)
             }
             if visited.contains(.stats) {
-                ComingSoonView(tab: .stats)
+                StatisticsView()
                     .opacity(tab == .stats ? 1 : 0)
                     .allowsHitTesting(tab == .stats)
                     .accessibilityHidden(tab != .stats)
