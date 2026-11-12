@@ -1,89 +1,101 @@
 import SwiftUI
 import UIKit
 
-/// Wraps a list row so it can be swiped to the left: a soft panel with a trash icon and the word "Elimina" shows
-/// behind it. The panel is elastic: it stretches with your finger, the icon pops when a long swipe is "armed",
-/// the row springs open and rests there. A long swipe asks to delete straight away. The panel is the soft grey of
-/// the app's other buttons, with the icon and the word in red (the one place red is used: it is about deleting).
-/// Deleting itself is never done here: `onDelete` only asks the parent, which shows the confirmation.
+/// Swipe a list row to the left to show a soft panel with a red trash icon and the word "Elimina" behind it.
+/// Copied from how Scoot does it (WhatsApp style): the page does not scroll while the row is dragged sideways,
+/// a flick opens or closes it, pulling past the end stretches with resistance, and it settles with a bounce.
+/// Tapping the panel calls `onDelete`; deleting itself is never done here, the parent asks "Eliminare «…»?" first.
+/// The panel is the soft grey of the app's other buttons, with the icon and the word in red (the one place red
+/// is used: it is about deleting).
 ///
-/// Home's list is a plain stack inside a ScrollView (not a `List`), so `.swipeActions` is not available; this does
-/// the same job by hand.
-///
-/// Why UIKit underneath: a SwiftUI drag gesture cannot stop the page from scrolling, and the row's own button
-/// still received the finger (so a swipe sometimes opened the edit sheet). Here a transparent UIKit layer sits on
-/// the row and owns every touch: it only starts for mostly-horizontal drags (vertical ones go to the page), and
-/// the row itself is not touchable, so a swipe can never count as a tap.
+/// Home's list is a plain stack inside a ScrollView (not a `List`), so `.swipeActions` is not available.
 struct SwipeToDelete<Content: View>: View {
     /// Whether the row is resting open (owned by the parent, so that only one row is open at a time).
     let isOpen: Bool
     let onOpenChange: (Bool) -> Void
-    /// Called when the trash button is tapped or the row is swiped far: the parent asks "Eliminare «…»?".
+    /// Called when the panel is tapped: the parent asks "Eliminare «…»?".
     let onDelete: () -> Void
-    /// A plain tap on the row (when it is closed). While the row is open, a tap just closes it.
+    /// A plain tap on the row when it is closed (while open, a tap just closes it).
     let onTap: () -> Void
     @ViewBuilder let content: () -> Content
 
-    /// Finger movement while dragging (negative = to the left).
     @State private var drag: CGFloat = 0
     @State private var dragging = false
-    /// The finger is down on the row (for the little squash).
-    @State private var pressed = false
-    /// Haptic bookkeeping: each threshold buzzes once per gesture, and again if you cross it back and forth.
-    @State private var passedOpen = false
     @State private var armed = false
+    /// When the last sideways drag ended: a finger lifting right after a swipe must never count as a tap.
+    @State private var lastDragEnd: Date = .distantPast
 
-    /// How far the row slides to show the button, and how far counts as "a long swipe".
+    /// How far the row slides, and the clear space between the sliding row and the panel.
     private let reveal: CGFloat = 88
-    private let farSwipe: CGFloat = 230
     private let gap: CGFloat = 8
 
-    /// Where the row is right now, with a rubber band once it is pulled past the button.
-    private var offset: CGFloat {
-        let raw = (isOpen ? -reveal : 0) + drag
-        if raw < -reveal {
-            return -reveal + (raw + reveal) * 0.6
-        }
-        return min(0, raw)
+    /// Resistance when pulling past the end of the panel.
+    private func rubber(_ x: CGFloat) -> CGFloat {
+        let c: CGFloat = 0.55, d: CGFloat = 120
+        return (c * x * d) / (d + c * x)
     }
 
-    /// 0 = row closed, 1 = button fully shown (can pass 1 while stretching).
-    private var progress: CGFloat {
-        max(0, -offset / reveal)
+    private func position(_ raw: CGFloat) -> CGFloat {
+        if raw >= 0 { return 0 }
+        if -raw <= reveal { return raw }
+        return -(reveal + rubber(-raw - reveal))
+    }
+
+    private var offset: CGFloat { position((isOpen ? -reveal : 0) + drag) }
+
+    private func close() {
+        withAnimation(Motion.snap) {
+            onOpenChange(false)
+            drag = 0
+        }
+    }
+
+    private func handleTap() {
+        // Ignore the "tap" a finger leaves behind when it lifts after a swipe.
+        guard !dragging, Date.now.timeIntervalSince(lastDragEnd) > 0.3 else { return }
+        if isOpen {
+            close()
+        } else {
+            onTap()
+        }
     }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            deleteButton
-            content()
-                // The row is only to look at: every touch is taken by the layer below.
-                .allowsHitTesting(false)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { handleTap() }
-                .background(Theme.bg)
-                .overlay {
-                    SwipeGestureLayer(
-                        isOpen: isOpen,
-                        onTap: handleTap,
-                        onPress: { down in
-                            withAnimation(Motion.press) { pressed = down }
-                        },
-                        onPan: handlePan
-                    )
-                }
-                .scaleEffect(pressed && !dragging && !isOpen ? 0.97 : 1)
-                .offset(x: offset)
-        }
-        .accessibilityAction(named: "Elimina") { onDelete() }
+        Button { handleTap() } label: { content() }
+            .buttonStyle(PressStyle(scale: 0.97))
+            .offset(x: offset)
+            .background(alignment: .trailing) { deletePanel }
+            // The bridge is laid on the row's own (unmoved) frame, so it always knows where the row is.
+            .background(
+                SwipeBridge(
+                    isOpen: isOpen,
+                    onBegan: { dragging = true; armed = isOpen },
+                    onChanged: { dx in
+                        drag = dx
+                        // One tick when the drag crosses the point where the row will stay open.
+                        let nowArmed = ((isOpen ? -reveal : 0) + dx) < -reveal * 0.5
+                        if nowArmed != armed { armed = nowArmed; Haptics.selection() }
+                    },
+                    onEnded: { dx, vx in
+                        let raw = (isOpen ? -reveal : 0) + dx
+                        // Where the row would land if it kept moving for a moment: a flick counts.
+                        let projected = raw + vx * 0.2
+                        let willOpen = projected < -reveal * 0.5
+                        withAnimation(Motion.snap) {
+                            onOpenChange(willOpen)
+                            drag = 0
+                        }
+                        dragging = false
+                        lastDragEnd = Date.now
+                    },
+                    onClose: { close() }
+                )
+            )
+            .accessibilityAction(named: "Elimina") { onDelete() }
     }
 
-    // MARK: The panel
-
-    private var panelWidth: CGFloat {
-        max(0, -offset - gap)
-    }
-
-    private var deleteButton: some View {
+    /// The soft panel: it stretches with the row, the icon pops once the row is far enough to stay open.
+    private var deletePanel: some View {
         Button {
             Haptics.warning()
             onDelete()
@@ -91,9 +103,6 @@ struct SwipeToDelete<Content: View>: View {
             ZStack {
                 RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
                     .fill(Theme.tag)
-                RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
-                    .fill(Theme.danger.opacity(armed ? 0.14 : 0))
-                // The label keeps its size while the panel stretches around it.
                 VStack(spacing: Space.s0) {
                     Image(systemName: "trash")
                         .font(.system(size: 20, weight: .regular))
@@ -102,174 +111,171 @@ struct SwipeToDelete<Content: View>: View {
                 }
                 .fixedSize()
                 .foregroundStyle(Theme.danger)
-                .scaleEffect((0.6 + 0.4 * min(progress, 1)) * (armed ? 1.18 : 1))
-                .opacity(min(1, progress * 1.4))
+                .scaleEffect(-offset >= reveal * 0.5 ? 1 : 0.7)
+                .animation(Motion.bounce, value: -offset >= reveal * 0.5)
             }
-            .frame(width: panelWidth)
+            .frame(width: max(0, -offset - gap))
             .frame(maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(.plain)
         // It never touches the row's separator line (8 clear above and below).
         .padding(.vertical, Space.s1)
-        .allowsHitTesting(progress > 0.6)
+        .allowsHitTesting(isOpen)
         .accessibilityHidden(true)
-    }
-
-    // MARK: Gestures
-
-    private func handleTap() {
-        if isOpen {
-            withAnimation(Motion.bounce) { onOpenChange(false) }
-        } else {
-            onTap()
-        }
-    }
-
-    private func handlePan(_ event: SwipeGestureLayer.PanEvent) {
-        switch event {
-        case .changed(let x):
-            if !dragging { dragging = true }
-            // Follows the finger exactly (no animation while dragging).
-            var t = Transaction()
-            t.disablesAnimations = true
-            withTransaction(t) { drag = x }
-            let raw = (isOpen ? -reveal : 0) + x
-            let nowPassedOpen = raw < -reveal * 0.5
-            if nowPassedOpen != passedOpen {
-                passedOpen = nowPassedOpen
-                Haptics.selection()
-            }
-            let nowArmed = raw < -farSwipe
-            if nowArmed != armed {
-                withAnimation(Motion.press) { armed = nowArmed }
-                if nowArmed { Haptics.light() }
-            }
-        case .ended(let x, let velocity):
-            let base: CGFloat = isOpen ? -reveal : 0
-            let raw = base + x
-            // Where the finger was heading (a short glide ahead of the current speed).
-            let projected = raw + velocity * 0.12
-            dragging = false
-            passedOpen = false
-            withAnimation(Motion.bounce) {
-                drag = 0
-                armed = false
-                if raw < -farSwipe || projected < -farSwipe * 1.15 {
-                    // A long swipe: ask right away; the row springs back while the question is on screen.
-                    onOpenChange(false)
-                    onDelete()
-                } else if projected < -reveal * 0.5 {
-                    onOpenChange(true)
-                } else {
-                    onOpenChange(false)
-                }
-            }
-        case .cancelled:
-            dragging = false
-            passedOpen = false
-            withAnimation(Motion.bounce) {
-                drag = 0
-                armed = false
-            }
-        }
     }
 }
 
-/// A transparent UIKit view laid over the row. It owns the touches so that:
-/// - a horizontal drag moves the row and the page never scrolls sideways or up and down during it,
-/// - a vertical drag is refused (it never begins), so the page scrolls as usual,
-/// - a drag can never also count as a tap.
-struct SwipeGestureLayer: UIViewRepresentable {
-    enum PanEvent {
-        case changed(CGFloat)
-        /// Final translation and horizontal speed (points per second).
-        case ended(CGFloat, CGFloat)
-        case cancelled
+/// Connects a list row to the page's scroll view so the row can be swiped sideways the way
+/// WhatsApp rows are: while the row is being dragged sideways the page cannot scroll, and
+/// scrolling the page or tapping somewhere else slides an open row back.
+/// (Taken from Scoot's `SwipeRow.swift`.)
+struct SwipeBridge: UIViewRepresentable {
+    var isOpen: Bool
+    var onBegan: () -> Void
+    var onChanged: (CGFloat) -> Void
+    /// Final sideways distance and speed (points per second, negative = leftwards).
+    var onEnded: (CGFloat, CGFloat) -> Void
+    var onClose: () -> Void
+
+    func makeUIView(context: Context) -> SwipeBridgeView {
+        let v = SwipeBridgeView()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        return v
     }
 
-    let isOpen: Bool
-    let onTap: () -> Void
-    let onPress: (Bool) -> Void
-    let onPan: (PanEvent) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
+    func updateUIView(_ v: SwipeBridgeView, context: Context) {
+        v.onBegan = onBegan
+        v.onChanged = onChanged
+        v.onEnded = onEnded
+        v.onClose = onClose
+        v.isOpen = isOpen
     }
+}
 
-    func makeUIView(context: Context) -> TouchView {
-        let view = TouchView()
-        view.backgroundColor = .clear
-        view.isAccessibilityElement = false
-        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned(_:)))
-        pan.delegate = context.coordinator
-        pan.maximumNumberOfTouches = 1
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
-        tap.delegate = context.coordinator
-        view.addGestureRecognizer(pan)
-        view.addGestureRecognizer(tap)
-        return view
-    }
+final class SwipeBridgeView: UIView, UIGestureRecognizerDelegate {
+    var onBegan: () -> Void = {}
+    var onChanged: (CGFloat) -> Void = { _ in }
+    var onEnded: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var onClose: () -> Void = {}
 
-    func updateUIView(_ view: TouchView, context: Context) {
-        let c = context.coordinator
-        c.isOpen = isOpen
-        c.onTap = onTap
-        c.onPan = onPan
-        view.onPress = onPress
-    }
-
-    /// Reports the finger going down and up (for the squash), including when a scroll or a swipe takes over.
-    final class TouchView: UIView {
-        var onPress: ((Bool) -> Void)?
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            super.touchesBegan(touches, with: event)
-            onPress?(true)
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            super.touchesEnded(touches, with: event)
-            onPress?(false)
-        }
-
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            super.touchesCancelled(touches, with: event)
-            onPress?(false)
+    var isOpen = false {
+        didSet {
+            guard isOpen != oldValue else { return }
+            if isOpen { startWatchingOutside() } else { stopWatchingOutside() }
         }
     }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var isOpen = false
-        var onTap: () -> Void = {}
-        var onPan: (PanEvent) -> Void = { _ in }
+    private static let all = NSHashTable<SwipeBridgeView>.weakObjects()
+    private weak var scroll: UIScrollView?
+    private var pan: UIPanGestureRecognizer?
+    private var tap: UITapGestureRecognizer?
+    private var lockedScrolling = false
+    private var dragging = false
 
-        @objc func tapped() {
-            onTap()
-        }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { attach() } else { detach() }
+    }
 
-        @objc func panned(_ pan: UIPanGestureRecognizer) {
-            // Measured in the window, not in the row: the row itself moves while dragging.
-            let x = pan.translation(in: pan.view?.window).x
-            switch pan.state {
-            case .changed:
-                onPan(.changed(x))
-            case .ended:
-                onPan(.ended(x, pan.velocity(in: pan.view?.window).x))
-            case .cancelled, .failed:
-                onPan(.cancelled)
-            default:
-                break
+    private func attach() {
+        guard pan == nil else { return }
+        var v: UIView? = superview
+        while let x = v, !(x is UIScrollView) { v = x.superview }
+        guard let sv = v as? UIScrollView else { return }
+        scroll = sv
+        let p = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        p.delegate = self
+        p.maximumNumberOfTouches = 1
+        sv.addGestureRecognizer(p)
+        pan = p
+        Self.all.add(self)
+        if isOpen { startWatchingOutside() }
+    }
+
+    private func detach() {
+        stopWatchingOutside()
+        if lockedScrolling { scroll?.isScrollEnabled = true; lockedScrolling = false }
+        if let p = pan { p.view?.removeGestureRecognizer(p) }
+        pan = nil
+        scroll = nil
+        Self.all.remove(self)
+    }
+
+    deinit {
+        if lockedScrolling { scroll?.isScrollEnabled = true }
+    }
+
+    // MARK: sideways drag
+
+    // UIView already has a method with this name, so this one must say `override`.
+    // It also answers the same question when our pan or tap asks its delegate.
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard window != nil else { return false }
+        if g === tap { return true }
+        guard let pan = g as? UIPanGestureRecognizer else { return false }
+        guard bounds.contains(pan.location(in: self)) else { return false }
+        let v = pan.velocity(in: self)
+        guard abs(v.x) > abs(v.y) * 1.5 else { return false }
+        return isOpen || v.x < 0
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
+    @objc private func handlePan(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            dragging = true
+            // Lock the page: it must not scroll while a row is being dragged sideways.
+            if let sv = scroll, sv.isScrollEnabled { sv.isScrollEnabled = false; lockedScrolling = true }
+            // Only one row open at a time.
+            for other in Self.all.allObjects where other !== self && other.isOpen { other.onClose() }
+            onBegan()
+        case .changed:
+            onChanged(g.translation(in: self).x)
+        case .ended, .cancelled, .failed:
+            if lockedScrolling { scroll?.isScrollEnabled = true; lockedScrolling = false }
+            if dragging {
+                dragging = false
+                onEnded(g.translation(in: self).x, g.velocity(in: self).x)
             }
+        default:
+            break
         }
+    }
 
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let v = pan.velocity(in: pan.view)
-            let t = pan.translation(in: pan.view)
-            // Only clearly horizontal drags; and a closed row only starts towards the left.
-            guard abs(v.x) > abs(v.y) * 1.2, abs(t.x) >= abs(t.y) else { return false }
-            return isOpen || v.x < 0
+    // MARK: slide back when the person touches or scrolls elsewhere
+
+    private func startWatchingOutside() {
+        guard let sv = scroll else { return }
+        if tap == nil {
+            let t = UITapGestureRecognizer(target: self, action: #selector(handleOutsideTap(_:)))
+            t.cancelsTouchesInView = false
+            t.delegate = self
+            sv.addGestureRecognizer(t)
+            tap = t
         }
+        sv.panGestureRecognizer.addTarget(self, action: #selector(handleScroll(_:)))
+    }
+
+    private func stopWatchingOutside() {
+        if let t = tap { t.view?.removeGestureRecognizer(t) }
+        tap = nil
+        scroll?.panGestureRecognizer.removeTarget(self, action: #selector(handleScroll(_:)))
+    }
+
+    @objc private func handleOutsideTap(_ g: UITapGestureRecognizer) {
+        guard g.state == .ended, isOpen else { return }
+        // A tap on the open row itself is handled by the row (its panel or its own tap).
+        if !bounds.contains(g.location(in: self)) { onClose() }
+    }
+
+    @objc private func handleScroll(_ g: UIPanGestureRecognizer) {
+        guard isOpen, !dragging, g.state == .began || g.state == .changed else { return }
+        let t = g.translation(in: g.view)
+        if abs(t.y) > abs(t.x) && abs(t.y) > 4 { onClose() }
     }
 }

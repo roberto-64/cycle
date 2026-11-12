@@ -297,13 +297,8 @@ struct HomeView: View {
                     onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
                     onDelete: { deleting = pair.element },
                     onTap: {
-                        // With another row swiped open, a tap only closes it.
-                        if openRow != nil {
-                            withAnimation(Motion.bounce) { openRow = nil }
-                        } else {
-                            Haptics.selection()
-                            editing = pair.element
-                        }
+                        Haptics.selection()
+                        editing = pair.element
                     }
                 ) {
                     SubscriptionRow(subscription: pair.element, delay: delay)

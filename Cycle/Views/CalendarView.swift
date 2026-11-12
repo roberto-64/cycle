@@ -16,7 +16,7 @@ struct CalendarView: View {
     @State private var barsShown = false
 
     private let barMaxHeight: CGFloat = 112
-    private let pieceGap: CGFloat = 2
+    private let pieceGap: CGFloat = 4
 
     // MARK: Data
 
@@ -230,7 +230,7 @@ struct CalendarView: View {
                 ForEach(pieces.reversed()) { piece in
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(piece.color)
-                        .shadow(color: .black.opacity(scheme == .dark ? 0.6 : 0.22), radius: 4, x: 0, y: 3)
+                        .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.10), radius: 3, x: 0, y: 2)
                         .frame(height: max(6, usable * CGFloat(Double(piece.cents) / Double(max(1, total)))))
                 }
             }

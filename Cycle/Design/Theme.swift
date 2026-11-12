@@ -141,6 +141,11 @@ enum Motion {
         reduced ? nil : .spring(response: 0.6, dampingFraction: 0.62)
     }
 
+    /// Settling after a swipe: lively, with a visible overshoot (same as Scoot).
+    static var snap: Animation? {
+        reduced ? nil : .spring(response: 0.36, dampingFraction: 0.6)
+    }
+
     /// Smooth spring with NO overshoot: for things that must not go past their final size or position
     /// (the category bar would otherwise stretch beyond the screen edge before settling).
     static var glide: Animation? {
@@ -210,18 +215,18 @@ struct PlusPressStyle: ButtonStyle {
 /// The last one is the neutral grey of "Altro".
 enum CategoryPalette {
     private static let fills: [UInt32] = [
-        0xA8D8B9,  // 0 Salvia (Salute)
-        0xA9C9F5,  // 1 Cielo (Streaming)
+        0xCFE0A0,  // 0 Lime (Salute)
+        0xF2DC9B,  // 1 Burro (Streaming)
         0xD9A8CC,  // 2 Rosa (Musica)
-        0xF5C49A,  // 3 Pesca (Giochi)
-        0xA5DAD6,  // 4 Menta (Cloud)
-        0xF2DC9B,  // 5 Burro (Casa)
-        0xBFC3F0,  // 6 Lavanda (Software)
-        0xCFE0A0,  // 7 Lime (Notizie)
+        0xA5DAD6,  // 3 Menta (Giochi)
+        0xA9C9F5,  // 4 Cielo (Cloud)
+        0xF5C49A,  // 5 Pesca (Casa)
+        0xA8D8B9,  // 6 Salvia (Software)
+        0xBFC3F0,  // 7 Lavanda (Notizie)
         0xEFB9AB,  // 8 Corallo (Assicurazioni)
         0xCFCBC4  // 9 Neutro (Altro)
     ]
-    private static let inkHex: [UInt32] = [0x5F7060, 0x5F6A79, 0x745C68, 0x7F6853, 0x5E716C, 0x7E7254, 0x696777, 0x6F7456, 0x7D635A, 0x6F6B65]
+    private static let inkHex: [UInt32] = [0x6F7456, 0x7E7254, 0x745C68, 0x5E716C, 0x5F6A79, 0x7F6853, 0x5F7060, 0x696777, 0x7D635A, 0x6F6B65]
 
     static let colors: [Color] = fills.map { Color(hex: $0) }
     static let inks: [Color] = inkHex.map { Color(hex: $0) }

@@ -11,10 +11,9 @@ struct RootView: View {
     @AppStorage("knownEntryCount") private var knownCount = 0
 
     @State private var tab: AppTab = .home
-    /// Goes up every time you come back to Home, which builds it again so it bounces in and counts up anew.
-    @State private var homeVisit = 0
-    /// Same for Calendario: the bars grow up and the rows pop in each time you open it.
-    @State private var calendarVisit = 0
+    /// The screens opened so far. A screen is only built the first time you open it, so its entrance animation
+    /// plays once (Home when the app starts, the others the first time you visit them) and never again.
+    @State private var visited: Set<AppTab> = [.home]
     @State private var showNew = false
     @State private var wipeAlarm: WipeAlarm?
     @State private var restoreFailed = false
@@ -60,34 +59,30 @@ struct RootView: View {
         }
     }
 
-    /// The other screens stay alive and the chosen one fades in with a small rise. Home is built again every
-    /// time you come back to it (`homeVisit`), so its things bounce in one after the other and the total
-    /// counts up again.
+    /// Screens stay alive once opened and the chosen one fades in (so nothing replays its entrance when you come
+    /// back to it). A screen that has not been opened yet is not built, so its entrance plays on the first visit.
     private var screens: some View {
         ZStack {
             HomeView(onAdd: openNew)
-                .id(homeVisit)
                 .opacity(tab == .home ? 1 : 0)
                 .allowsHitTesting(tab == .home)
                 .accessibilityHidden(tab != .home)
-            CalendarView()
-                .id(calendarVisit)
-                .opacity(tab == .calendar ? 1 : 0)
-                .offset(y: tab == .calendar ? 0 : 16)
-                .allowsHitTesting(tab == .calendar)
-                .accessibilityHidden(tab != .calendar)
-            ForEach([AppTab.stats, .payments]) { item in
+            if visited.contains(.calendar) {
+                CalendarView()
+                    .opacity(tab == .calendar ? 1 : 0)
+                    .allowsHitTesting(tab == .calendar)
+                    .accessibilityHidden(tab != .calendar)
+            }
+            ForEach([AppTab.stats, .payments].filter { visited.contains($0) }) { item in
                 ComingSoonView(tab: item)
                     .opacity(tab == item ? 1 : 0)
-                    .offset(y: tab == item ? 0 : 16)
                     .allowsHitTesting(tab == item)
                     .accessibilityHidden(tab != item)
             }
         }
         .animation(Motion.spring, value: tab)
-        .onChange(of: tab) { old, new in
-            if new == .home && old != .home { homeVisit += 1 }
-            if new == .calendar && old != .calendar { calendarVisit += 1 }
+        .onChange(of: tab) { _, new in
+            visited.insert(new)
         }
     }
 

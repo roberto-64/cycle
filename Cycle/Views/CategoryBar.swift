@@ -16,7 +16,7 @@ struct CategoryBar: View {
 
     @State private var grown = false
     @Environment(\.colorScheme) private var scheme
-    private let gap: CGFloat = 3
+    private let gap: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -26,7 +26,7 @@ struct CategoryBar: View {
                 ForEach(segments) { segment in
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(segment.color)
-                        .shadow(color: .black.opacity(scheme == .dark ? 0.6 : 0.22), radius: 4, x: 0, y: 3)
+                        .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.10), radius: 3, x: 0, y: 2)
                         .frame(width: max(4, usable * CGFloat(segment.weight / total)))
                         .scaleEffect(x: grown ? 1 : 0.001, y: 1, anchor: .leading)
                         .animation(Motion.glide?.delay(delay + 0.08 * Double(segment.id)), value: grown)
