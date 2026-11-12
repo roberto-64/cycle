@@ -100,7 +100,7 @@ The interactive preview ("Cycle – anteprima del design (bozza 7)") is a privat
 | `Cycle/Design/Theme.swift` | written, **not compiled**: colour tokens (light + dark), six accent presets, spacing, radius, fonts, haptics, `Hairline`, `PrimaryButtonStyle` |
 | `Cycle/App/CycleApp.swift` | written, **not compiled**: reads `accent` and `appearance`, applies them |
 | `Cycle/Views/HomeView.swift`, `SubscriptionRow.swift`, `CategoryBar.swift` | written, **not compiled** (redesigned 12 Nov, local only): big counting monthly total, category colour bar + legend, 7-day strip, rows with progress ring and coloured category icon, springy motion (`Motion.bounce/press/count`, `popIn`, `PressStyle` in Theme.swift). No search or filters yet |
-| `Cycle/Views/SubscriptionFormView.swift` | written, **not compiled** (rewritten 13 Nov, local only): add/edit form as a ~78% bottom sheet (detents 0.78 + large, grows with the keyboard) with live preview row, name suggestions, big amount, coloured category tiles, pill buttons, folded "Più dettagli", confetti on save, delete with confirmation |
+| `Cycle/Views/SubscriptionFormView.swift` | written, **not compiled** (rewritten 13 Nov, local only): add/edit form as a fixed-height bottom sheet (single detent 0.88, never expands; round down-arrow button lowers the keyboard) with live preview row, name suggestions, big amount, coloured category tiles, pill buttons, folded "Più dettagli", confetti on save, delete with confirmation |
 | `Models/SubscriptionDisplay.swift`, `Services/Format.swift` | written, **not compiled**: display texts, money formatting |
 | `Cycle/Views/SettingsView.swift` | written, **not compiled**: only Tema and Colore principale, to check light/dark on the phone |
 | `Cycle/Resources/Assets.xcassets` | AppIcon (split arrow ring: big green arc with arrowhead plus plum, blue and orange pieces, dark background, soft shadow baked in; user-approved composition), AccentColor |
@@ -167,3 +167,10 @@ Note: the `.github` folder is skipped when uploading through the GitHub website.
 ## 10. Environment variables
 
 **None.** No keys, tokens or secrets. Do not add any.
+
+
+## Design decisions of 12 Nov 2026 (after build 6)
+- Category colours: **Pastello** (see DESIGN.md → Categories). Pastel circle, dark icon (`Category.tintInk`).
+- Category bar and the future 12-month bars: flat icon-style pieces, radius 6, soft neutral shadow.
+- Calendario = timeline (12-month strip + list of next renewals), approved as a direction in the mockup "Cycle – anteprima del design (bozza 10)"; not built. Order of the remaining screens: Dettaglio, Calendario, Pagamenti, Statistiche.
+- Local, NOT pushed: build 7 changes (fixed-height sheet, keyboard-lowering arrow, instant + button, bouncy toggles `BounceToggleStyle`), round close button, Pastello, new bar. `project.yml` is still build 6: bump to 7 at the next push.

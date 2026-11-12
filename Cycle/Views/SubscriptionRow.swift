@@ -88,9 +88,9 @@ struct SubscriptionRow: View {
             // A circle that fills the whole ring (the ring is 3 thick, so 48 leaves a hair of space).
             Image(systemName: symbol)
                 .font(.system(size: 22, weight: .regular))
-                .foregroundStyle(tint)
+                .foregroundStyle(subscription.tintInk)
                 .frame(width: 48, height: 48)
-                .background(tint.opacity(0.16), in: Circle())
+                .background(tint.opacity(0.7), in: Circle())
                 .opacity(subscription.isPaused ? 0.5 : 1)
         }
         .frame(width: 56, height: 56)

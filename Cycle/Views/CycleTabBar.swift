@@ -96,6 +96,8 @@ struct TabPlusButton: View {
     let action: () -> Void
     @Environment(\.appAccent) private var accent
     @State private var hop = false
+    /// Starts at half size and springs up the moment the bar appears (always visible, no waiting).
+    @State private var arrived = false
 
     var body: some View {
         Button {
@@ -111,7 +113,10 @@ struct TabPlusButton: View {
         .buttonStyle(PlusPressStyle())
         .offset(y: hop ? -10 : 0)
         .scaleEffect(hop ? 1.1 : 1)
-        .popIn(delay: 0.7)
+        .scaleEffect(arrived ? 1 : 0.5)
+        .onAppear {
+            withAnimation(Motion.bounce) { arrived = true }
+        }
         .task { await hopForever() }
         .accessibilityLabel("Nuovo abbonamento")
     }

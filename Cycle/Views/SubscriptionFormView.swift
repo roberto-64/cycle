@@ -45,7 +45,8 @@ struct SubscriptionFormView: View {
     @State private var confirmDelete = false
 
     @State private var showMore = false
-    @State private var detent: PresentationDetent = .fraction(0.78)
+    /// True while the keyboard is up: shows the little "lower the keyboard" button next to Aggiungi.
+    @State private var keyboardUp = false
     /// Little "jumps" of the preview when the category or the amount changes.
     @State private var tileBump = false
     @State private var amountBump = false
@@ -112,13 +113,15 @@ struct SubscriptionFormView: View {
                 saveBar
             }
         }
-        .presentationDetents([.fraction(0.78), .large], selection: $detent)
+        .presentationDetents([.fraction(0.88)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
         .presentationBackground(Theme.bg)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            // With the keyboard up the small sheet would be cramped: take the full height.
-            withAnimation(Motion.spring) { detent = .large }
+            withAnimation(Motion.spring) { keyboardUp = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(Motion.spring) { keyboardUp = false }
         }
         .onAppear {
             loadIfNeeded()
@@ -137,11 +140,19 @@ struct SubscriptionFormView: View {
                 .serif(22)
                 .foregroundStyle(Theme.ink)
             Spacer()
-            Button("Chiudi") {
+            // Round close button (same look as the keyboard-lowering one), turns a little when pressed.
+            Button {
+                Haptics.selection()
                 dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.tag, in: Circle())
             }
-            .font(AppFont.sans(15))
-            .foregroundStyle(Theme.ink)
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Chiudi")
         }
         .padding(.horizontal, Space.s2)
         .padding(.top, Space.s3)
@@ -159,6 +170,7 @@ struct SubscriptionFormView: View {
             details: "\(category?.name ?? "Altro") · \(sample.cycleLabel)",
             symbol: category?.symbol ?? "square.stack",
             tint: tint,
+            ink: category?.tintInk ?? CategoryPalette.ink(-1),
             amountText: Money.string(Double(amountCents ?? 0)),
             hasAmount: amountCents != nil,
             nextText: RenewalText.string(days: sample.daysUntilRenewal()),
@@ -277,7 +289,7 @@ struct SubscriptionFormView: View {
             VStack(spacing: Space.s1) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 26, weight: .regular))
-                    .foregroundStyle(item.tint)
+                    .foregroundStyle(item.tintInk)
                     .frame(height: 28)
                 Text(item.name)
                     .font(AppFont.sans(11, selected ? .semibold : .regular))
@@ -289,7 +301,7 @@ struct SubscriptionFormView: View {
             .padding(.horizontal, Space.s0)
             .padding(.vertical, 12)
             .frame(width: 84)
-            .background(selected ? item.tint.opacity(0.16) : Theme.tag,
+            .background(selected ? item.tint.opacity(0.7) : Theme.tag,
                         in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
@@ -392,6 +404,7 @@ struct SubscriptionFormView: View {
                     }
                     detailField("Prova gratuita") {
                         Toggle("È una prova gratuita", isOn: $isTrial)
+                            .toggleStyle(BounceToggleStyle())
                             .font(AppFont.sans(15))
                             .foregroundStyle(Theme.ink)
                         if isTrial {
@@ -407,6 +420,7 @@ struct SubscriptionFormView: View {
                     }
                     detailField("Promemoria") {
                         Toggle("Avvisami prima del rinnovo", isOn: $reminderEnabled)
+                            .toggleStyle(BounceToggleStyle())
                             .font(AppFont.sans(15))
                             .foregroundStyle(Theme.ink)
                         if reminderEnabled {
@@ -475,20 +489,26 @@ struct SubscriptionFormView: View {
     // MARK: Save button (pinned, lights up when name and amount are there)
 
     private var saveBar: some View {
-        ZStack {
-            Button {
-                save()
-            } label: {
-                Text(saved ? "Aggiunto!" : (isEditing ? "Salva" : "Aggiungi"))
-                    .font(AppFont.sans(17, .semibold))
+        HStack(spacing: Space.s1) {
+            if keyboardUp {
+                lowerKeyboardButton
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isValid || saved)
-            .opacity(isValid ? 1 : 0.4)
-            .animation(Motion.spring, value: isValid)
-            if saved && !isEditing && !Motion.reduced {
-                ConfettiBurst(colors: [tint, Accents.preset(UserDefaults.standard.string(forKey: "accent") ?? "forest").color,
-                                       CategoryPalette.color(5), CategoryPalette.color(1), CategoryPalette.color(2), CategoryPalette.color(3)])
+            ZStack {
+                Button {
+                    save()
+                } label: {
+                    Text(saved ? "Aggiunto!" : (isEditing ? "Salva" : "Aggiungi"))
+                        .font(AppFont.sans(17, .semibold))
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!isValid || saved)
+                .opacity(isValid ? 1 : 0.4)
+                .animation(Motion.spring, value: isValid)
+                if saved && !isEditing && !Motion.reduced {
+                    ConfettiBurst(colors: [tint, Accents.preset(UserDefaults.standard.string(forKey: "accent") ?? "forest").color,
+                                           CategoryPalette.color(5), CategoryPalette.color(1), CategoryPalette.color(2), CategoryPalette.color(3)])
+                }
             }
         }
         .padding(.horizontal, Space.s2)
@@ -496,6 +516,22 @@ struct SubscriptionFormView: View {
         .padding(.bottom, Space.s1)
         .background(Theme.bg)
         .overlay(alignment: .top) { Hairline() }
+    }
+
+    /// Round button with a down arrow: lowers the keyboard.
+    private var lowerKeyboardButton: some View {
+        Button {
+            Haptics.selection()
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 48, height: 48)
+                .background(Theme.tag, in: Circle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Abbassa la tastiera")
     }
 
     // MARK: Small helpers
@@ -616,6 +652,7 @@ private struct FormPreviewRow: View {
     let details: String
     let symbol: String
     let tint: Color
+    let ink: Color
     let amountText: String
     let hasAmount: Bool
     let nextText: String
@@ -630,9 +667,9 @@ private struct FormPreviewRow: View {
                     .stroke(Theme.line, style: StrokeStyle(lineWidth: 3, dash: hasName ? [] : [3, 6]))
                 Image(systemName: symbol)
                     .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(ink)
                     .frame(width: 48, height: 48)
-                    .background(tint.opacity(0.16), in: Circle())
+                    .background(tint.opacity(0.7), in: Circle())
                     .scaleEffect(tileScale)
             }
             .frame(width: 56, height: 56)

@@ -20,6 +20,10 @@ extension Color {
         })
     }
 
+    init(hex: UInt32) {
+        self.init(UIColor(hex: hex))
+    }
+
     init(lightHex: UInt32, darkHex: UInt32) {
         self.init(light: UIColor(hex: lightHex), dark: UIColor(hex: darkHex))
     }
@@ -198,22 +202,29 @@ struct PlusPressStyle: ButtonStyle {
 
 // MARK: - Category colours
 
-/// One colour per category (light value, brighter dark value). The last one is the neutral grey of "Altro".
+/// One colour per category: the "Pastello" set chosen on 12 Nov 2026 (the hues of the app icon in soft tones).
+/// Same in light and dark. The category circle is filled with the pastel at 70% and the icon inside is drawn in
+/// `inks` (the pastel mixed with dark), because a pastel icon on a pastel circle cannot be read.
+/// The last one is the neutral grey of "Altro".
 enum CategoryPalette {
-    static let colors: [Color] = [
-        Color(lightHex: 0x2F7A55, darkHex: 0x54A67B),   // 0 Bosco
-        Color(lightHex: 0x2F6DB5, darkHex: 0x5298EB),   // 1 Mare
-        Color(lightHex: 0x8E3F7B, darkHex: 0xC064A8),   // 2 Prugna
-        Color(lightHex: 0xB85C10, darkHex: 0xED8338),   // 3 Ambra
-        Color(lightHex: 0x1F8A8A, darkHex: 0x3FB5B5),   // 4 Petrolio
-        Color(lightHex: 0x9A7A12, darkHex: 0xD2B03C),   // 5 Senape
-        Color(lightHex: 0x5A5FC2, darkHex: 0x8F94F0),   // 6 Indaco
-        Color(lightHex: 0x6E7F2A, darkHex: 0xA3B84A),   // 7 Oliva
-        Color(lightHex: 0x4F6A8A, darkHex: 0x8FA8C8),   // 8 Ardesia
-        Color(lightHex: 0x6F6A63, darkHex: 0xA29E96)    // 9 Neutro (Altro)
+    private static let fills: [UInt32] = [
+        0xA8D8B9,  // 0 Salvia (Salute)
+        0xA9C9F5,  // 1 Cielo (Streaming)
+        0xD9A8CC,  // 2 Rosa (Musica)
+        0xF5C49A,  // 3 Pesca (Giochi)
+        0xA5DAD6,  // 4 Menta (Cloud)
+        0xF2DC9B,  // 5 Burro (Casa)
+        0xBFC3F0,  // 6 Lavanda (Software)
+        0xCFE0A0,  // 7 Lime (Notizie)
+        0xEFB9AB,  // 8 Corallo (Assicurazioni)
+        0xCFCBC4  // 9 Neutro (Altro)
     ]
+    private static let inkHex: [UInt32] = [0x5F7060, 0x5F6A79, 0x745C68, 0x7F6853, 0x5E716C, 0x7E7254, 0x696777, 0x6F7456, 0x7D635A, 0x6F6B65]
 
-    /// How many colours a user-made category can get (all but the neutral one).
+    static let colors: [Color] = fills.map { Color(hex: $0) }
+    static let inks: [Color] = inkHex.map { Color(hex: $0) }
+
+/// How many colours a user-made category can get (all but the neutral one).
     static var pickableCount: Int { colors.count - 1 }
     static var neutralIndex: Int { colors.count - 1 }
 
@@ -221,15 +232,24 @@ enum CategoryPalette {
         guard index >= 0, index < colors.count else { return colors[neutralIndex] }
         return colors[index]
     }
+
+    /// The dark version of a category colour, for icons drawn on top of its pastel circle.
+    static func ink(_ index: Int) -> Color {
+        guard index >= 0, index < inks.count else { return inks[neutralIndex] }
+        return inks[index]
+    }
 }
 
 extension Category {
     var tint: Color { CategoryPalette.color(colorIndex) }
+    /// Icon colour on the pastel circle.
+    var tintInk: Color { CategoryPalette.ink(colorIndex) }
 }
 
 extension Subscription {
     /// The colour of its category (grey when it has none).
     var tint: Color { category?.tint ?? CategoryPalette.color(-1) }
+    var tintInk: Color { category?.tintInk ?? CategoryPalette.ink(-1) }
 }
 
 /// A number that counts up smoothly: change `value` inside `withAnimation` and the digits run.
@@ -313,5 +333,61 @@ struct ChipButton: View {
                 .background(selected ? accent.color : Theme.tag, in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+// MARK: - Toggle
+
+/// The on/off switch used everywhere: flat (no shadow), a pill track and a round knob.
+/// Fun but calm: the knob stretches while pressed, slides with a bounce and a small overshoot,
+/// the track changes colour, and a light tap is felt. Off: grey knob on a quiet track. On: accent track, light knob.
+struct BounceToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.s2) {
+            configuration.label
+            Spacer(minLength: Space.s2)
+            Button {
+                configuration.isOn.toggle()
+                Haptics.selection()
+            } label: {
+                Color.clear.frame(width: BounceSwitch.trackWidth, height: BounceSwitch.trackHeight)
+            }
+            .buttonStyle(BounceSwitchButtonStyle(isOn: configuration.isOn))
+            .accessibilityValue(configuration.isOn ? "Attivo" : "Disattivo")
+        }
+    }
+}
+
+private enum BounceSwitch {
+    static let trackWidth: CGFloat = 56
+    static let trackHeight: CGFloat = 32
+    static let inset: CGFloat = 4
+    static let knob: CGFloat = 24
+}
+
+/// Draws the switch for the current state; `isPressed` makes the knob stretch.
+private struct BounceSwitchButtonStyle: ButtonStyle {
+    let isOn: Bool
+    @Environment(\.appAccent) private var accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        let knobWidth = pressed ? BounceSwitch.knob + 8 : BounceSwitch.knob
+        let travel = BounceSwitch.trackWidth - BounceSwitch.inset - knobWidth
+        return ZStack(alignment: .leading) {
+            Capsule()
+                .fill(isOn ? accent.color : Theme.tag)
+                .overlay(Capsule().stroke(isOn ? accent.color : Theme.line, lineWidth: 1))
+            Capsule()
+                .fill(isOn ? Theme.btnFg : Theme.mut)
+                .frame(width: knobWidth, height: BounceSwitch.knob)
+                .offset(x: isOn ? travel : BounceSwitch.inset)
+        }
+        .frame(width: BounceSwitch.trackWidth, height: BounceSwitch.trackHeight)
+        // The slide overshoots a little (bouncy); the stretch and the colour follow the press.
+        .animation(Motion.bounce, value: isOn)
+        .animation(Motion.press, value: pressed)
+        .contentShape(Rectangle())
     }
 }

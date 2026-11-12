@@ -155,7 +155,7 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.mut)
                 }
             }
-            .tint(accent.color)
+            .toggleStyle(BounceToggleStyle())
             .onChange(of: autoBackup) { _, on in
                 if on { AutoBackup.write(modelContext) }
             }
