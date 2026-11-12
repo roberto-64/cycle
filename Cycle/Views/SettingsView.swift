@@ -85,6 +85,10 @@ struct SettingsView: View {
                             }
                         }
                     }
+
+                    Hairline()
+
+                    infoSection
                 }
                 .padding(Space.s2)
             }
@@ -92,6 +96,39 @@ struct SettingsView: View {
         }
         .tint(accent.color)
         .preferredColorScheme(scheme)
+    }
+
+    /// Version, and where the database lives (so it can be checked on the phone).
+    private var infoSection: some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text("Informazioni")
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+            HStack {
+                Text("Versione")
+                    .font(AppFont.sans(15))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Text(StoreInfo.versionText)
+                    .font(AppFont.sans(15))
+                    .foregroundStyle(Theme.mut)
+            }
+            VStack(alignment: .leading, spacing: Space.s0) {
+                HStack {
+                    Text("Database")
+                        .font(AppFont.sans(15))
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text(StoreInfo.isShared(StoreInfo.url) ? "CONDIVISO" : "Privato")
+                        .font(AppFont.sans(15))
+                        .foregroundStyle(Theme.mut)
+                }
+                Text(StoreInfo.url.path)
+                    .font(AppFont.sans(11))
+                    .foregroundStyle(Theme.mut)
+                    .textSelection(.enabled)
+            }
+        }
     }
 
     private func modeChip(_ mode: ModeOption) -> some View {

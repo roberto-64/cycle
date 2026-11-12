@@ -9,9 +9,12 @@ struct CycleApp: App {
     /// database (this wiped Scoot's data on 11 Nov 2026).
     private let container: ModelContainer = {
         let schema = Schema([Subscription.self, Payment.self, Category.self])
-        let folder = URL.applicationSupportDirectory
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let config = ModelConfiguration("Cycle", schema: schema, url: folder.appending(path: "Cycle.store"))
+        try? FileManager.default.createDirectory(at: StoreInfo.folder, withIntermediateDirectories: true)
+        // Safety stop: never run with a database in a folder shared between apps.
+        if StoreInfo.isShared(StoreInfo.url) {
+            fatalError("Il database sarebbe in una cartella condivisa tra le app: \(StoreInfo.url.path)")
+        }
+        let config = ModelConfiguration("Cycle", schema: schema, url: StoreInfo.url)
         do {
             return try ModelContainer(for: schema, configurations: [config])
         } catch {
