@@ -27,9 +27,18 @@ struct CycleApp: App {
         do {
             return try ModelContainer(for: schema, configurations: [config])
         } catch {
-            AppLog.error("Impossibile creare il database: \(error)")
-            AppLog.flush()
-            fatalError("Impossibile creare il database: \(error)")
+            // The database cannot be opened. Instead of stopping at every launch, keep the unreadable file (renamed,
+            // never deleted) and start on a fresh one: the app then opens empty and the missing-data alarm offers
+            // the newest automatic backup, one tap away.
+            AppLog.error("Database non leggibile, messo da parte: \(error)")
+            StoreInfo.moveAsideUnreadable()
+            do {
+                return try ModelContainer(for: schema, configurations: [config])
+            } catch {
+                AppLog.error("Impossibile creare il database: \(error)")
+                AppLog.flush()
+                fatalError("Impossibile creare il database: \(error)")
+            }
         }
     }()
 

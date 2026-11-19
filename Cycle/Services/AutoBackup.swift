@@ -68,6 +68,32 @@ enum AutoBackup {
         return true
     }
 
+    /// Saves what is in the app right now as "cycle-prima-del-ripristino-2026-11-19-15-30.json", next to the automatic
+    /// backups, just before a restore replaces everything (so picking the wrong file can be undone from Files).
+    /// Has its own name, so it is never pruned and never mistaken for a daily backup. Nothing is written for an empty app.
+    @discardableResult
+    static func writeSafetyCopy(_ context: ModelContext, now: Date = Date()) -> Bool {
+        guard BackupService.entryCount(context) > 0,
+              let folder = folderURL(),
+              let json = BackupService.makeJSON(context) else { return false }
+        let stamp = now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "T", with: "-")
+            .replacingOccurrences(of: "Z", with: "")
+        let target = folder.appendingPathComponent("cycle-prima-del-ripristino-" + stamp + ".json")
+        var ok = false
+        var coordError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &coordError) { url in
+            ok = (try? json.write(to: url, options: .atomic)) != nil
+        }
+        if ok {
+            AppLog.info("Copia di sicurezza prima del ripristino scritta (\(BackupService.entryCount(context)) elementi)")
+        } else {
+            AppLog.error("Copia di sicurezza prima del ripristino NON scritta")
+        }
+        return ok
+    }
+
     /// Keeps the newest `keep` automatic backups and deletes the older ones.
     private static func prune(_ folder: URL) {
         let files = backupFiles(in: folder)

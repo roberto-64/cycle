@@ -14,8 +14,17 @@ import SwiftData
 ///   nothing after the day it was interrupted (a payment that is already there stays, so it can still be confirmed).
 /// - Running it twice changes nothing (one payment per subscription per day).
 /// - A payment that is still unpaid follows its subscription: if the date or cycle is edited so that the day is
-///   no longer a renewal, it is removed, and if the price changes the amount follows. Paid ones are never touched.
+///   no longer a renewal, it is removed. If the price changes, only a waiting payment dated TODAY takes the new price
+///   (decided 19 Nov 2026: earlier ones were charged at the old price). Paid ones are never touched.
 enum PaymentService {
+    /// The calendar day a payment belongs to. Payments are saved at midnight of their day in the time zone the phone
+    /// was in when they were created. Read in another time zone that midnight can land late on the evening before
+    /// (or early in the morning), so the day is taken from the NEAREST midnight: travelling, up to 11 hours either
+    /// way, never makes a payment look like it belongs to a different day (which used to create a duplicate).
+    static func day(of payment: Payment, calendar: Calendar = .current) -> Date {
+        calendar.startOfDay(for: payment.dueDate.addingTimeInterval(12 * 3600))
+    }
+
     static func sync(_ context: ModelContext) {
         guard let subscriptions = try? context.fetch(FetchDescriptor<Subscription>()) else { return }
         let calendar = Calendar.current
@@ -46,15 +55,18 @@ enum PaymentService {
 
             var haveDays = Set<Date>()
             for payment in sub.payments {
-                haveDays.insert(calendar.startOfDay(for: payment.dueDate))
+                haveDays.insert(day(of: payment, calendar: calendar))
             }
 
             // Unpaid payments follow the subscription.
             for payment in sub.payments where !payment.isPaid {
-                if !scheduleDays.contains(calendar.startOfDay(for: payment.dueDate)) {
+                if !scheduleDays.contains(day(of: payment, calendar: calendar)) {
                     context.delete(payment)
                     removed += 1
-                } else if payment.amountCents != sub.amountCents {
+                } else if payment.amountCents != sub.amountCents,
+                          day(of: payment, calendar: calendar) == today {
+                    // Only today's payment follows a new price (most likely a typo being fixed). Waiting payments
+                    // from earlier days were charged at the old price, so they keep it.
                     payment.amountCents = sub.amountCents
                     repriced += 1
                 }

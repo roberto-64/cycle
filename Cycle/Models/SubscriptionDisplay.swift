@@ -35,6 +35,32 @@ extension Subscription {
         return calendar.startOfDay(for: end) >= calendar.startOfDay(for: Date.now)
     }
 
+    /// True when a charge on this day falls inside the free trial, so no money is taken
+    /// (the same rule `PaymentService` uses: up to and including the trial's last day).
+    func isInTrial(on date: Date, calendar: Calendar = .current) -> Bool {
+        guard isTrial, let end = trialEndDate else { return false }
+        return calendar.startOfDay(for: date) <= calendar.startOfDay(for: end)
+    }
+
+    /// The next day money is actually taken: the next renewal on or after today that is not inside the free trial.
+    func nextCharge(from today: Date = Date.now, calendar: Calendar = .current) -> Date {
+        let start = calendar.startOfDay(for: today)
+        var n = 0
+        var date = firstPaymentDate
+        while (date < start || isInTrial(on: date, calendar: calendar)) && n < 5000 {
+            n += 1
+            date = renewalDate(n, calendar: calendar)
+        }
+        return date
+    }
+
+    /// Whole days from today until the next real charge (see `nextCharge`).
+    func daysUntilCharge(from today: Date = Date.now, calendar: Calendar = .current) -> Int {
+        let start = calendar.startOfDay(for: today)
+        let next = calendar.startOfDay(for: nextCharge(from: today, calendar: calendar))
+        return calendar.dateComponents([.day], from: start, to: next).day ?? 0
+    }
+
     /// How far the current period has run, from 0 to 1 (for the progress bar).
     func currentPeriodProgress(from today: Date = Date.now, calendar: Calendar = .current) -> Double {
         let start = calendar.startOfDay(for: today)

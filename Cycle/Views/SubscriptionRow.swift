@@ -34,7 +34,7 @@ struct SubscriptionRow: View {
 
     /// Renews within a week (and is not paused): worth a tag.
     private var isSoon: Bool {
-        !subscription.isPaused && subscription.daysUntilRenewal() <= 7
+        !subscription.isPaused && subscription.daysUntilCharge() <= 7
     }
 
     var body: some View {
@@ -104,7 +104,7 @@ struct SubscriptionRow: View {
                 .foregroundStyle(Theme.mut)
         } else if isSoon {
             // Gives a little wiggle every few seconds, to catch the eye.
-            Text(RenewalText.string(days: subscription.daysUntilRenewal()))
+            Text(RenewalText.string(days: subscription.daysUntilCharge()))
                 .font(AppFont.sans(13, .semibold))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, Space.s1)
@@ -114,7 +114,7 @@ struct SubscriptionRow: View {
                 .scaleEffect(wiggle ? 1.12 : 1)
                 .task { await wiggleForever() }
         } else {
-            Text(RenewalText.string(days: subscription.daysUntilRenewal()))
+            Text(RenewalText.string(days: subscription.daysUntilCharge()))
                 .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
         }

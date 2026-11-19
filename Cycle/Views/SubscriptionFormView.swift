@@ -612,7 +612,9 @@ struct SubscriptionFormView: View {
         target.amountCents = cents
         target.cycleEvery = cycle.every
         target.cycleUnit = cycle.unit
-        target.firstPaymentDate = firstDate
+        // Saved at noon of the chosen day: a time near midnight could slide to the day before or after when the
+        // phone is in another time zone, and every renewal would move with it.
+        target.firstPaymentDate = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: firstDate) ?? firstDate
         target.category = category ?? categories.first(where: { $0.isFallback })
         target.paymentMethod = paymentMethod.trimmingCharacters(in: .whitespaces)
         target.isTrial = isTrial

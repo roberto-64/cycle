@@ -62,7 +62,8 @@ struct CalendarView: View {
         return ((b.year ?? 0) - (a.year ?? 0)) * 12 + (b.month ?? 0) - (a.month ?? 0)
     }
 
-    /// Every charge from today to the end of the 12th month, in date order. Paused subscriptions do not renew.
+    /// Every charge from today to the end of the 12th month, in date order. Paused subscriptions do not renew,
+    /// and renewals inside a free trial are left out.
     private func makeOccurrences() -> [Occurrence] {
         let start = today
         let end = monthStart(12)
@@ -77,8 +78,11 @@ struct CalendarView: View {
             var isFirst = true
             var count = 0
             while date < end && count < 400 {
-                found.append((sub, date, isFirst))
-                isFirst = false
+                // A renewal inside the free trial costs nothing, so it is not shown.
+                if !sub.isInTrial(on: date, calendar: calendar) {
+                    found.append((sub, date, isFirst))
+                    isFirst = false
+                }
                 count += 1
                 n += 1
                 date = sub.renewalDate(n, calendar: calendar)

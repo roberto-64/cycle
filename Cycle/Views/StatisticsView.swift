@@ -692,7 +692,8 @@ struct StatsSnapshot {
         // Tiles.
         paidCents = inRange.reduce(0) { $0 + $1.amountCents }
         paidCount = inRange.count
-        let active = subscriptions.filter { $0.isActive }
+        // What costs money now: not paused, not interrupted, and not in a free trial that is still running.
+        let active = subscriptions.filter { $0.isActive && !$0.isInTrialNow }
         monthlyCents = active.reduce(0) { $0 + $1.monthlyCents }
         yearlyCents = active.reduce(0) { $0 + $1.yearlyCents }
         let interrupted = subscriptions.filter { $0.isInterrupted }

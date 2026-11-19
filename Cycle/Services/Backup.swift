@@ -112,8 +112,11 @@ enum BackupService {
     /// Replaces everything in the database with the contents of the backup.
     /// The file is fully read BEFORE anything is deleted, and a failed save is rolled back,
     /// so a bad file can never leave the app emptier than it was.
+    /// What was there before is first saved as a safety copy in Files (see `AutoBackup.writeSafetyCopy`),
+    /// so restoring the wrong file can be undone.
     static func restore(_ data: Data, into context: ModelContext) -> Bool {
         guard let file = decode(data) else { return false }
+        AutoBackup.writeSafetyCopy(context)
 
         // Remove what is there now.
         if let existing = try? context.fetch(FetchDescriptor<Subscription>()) {

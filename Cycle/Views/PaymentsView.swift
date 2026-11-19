@@ -59,7 +59,7 @@ struct PaymentsView: View {
     private func upcomingItems() -> [Upcoming] {
         var items: [(Subscription, Date)] = []
         for sub in subscriptions where sub.isActive {
-            let date = sub.nextRenewal(calendar: calendar)
+            let date = sub.nextCharge(calendar: calendar)
             let n = daysFromToday(date)
             if n >= 1 && n <= 30 { items.append((sub, date)) }
         }

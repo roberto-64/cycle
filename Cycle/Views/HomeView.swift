@@ -18,6 +18,9 @@ struct HomeView: View {
     /// The one waiting for "Interrompere?", and whether the Interrotti list at the bottom is open.
     @State private var stopping: Subscription?
     @State private var showInterrupted = false
+    /// The name shown in the "Interrompere?" / "Eliminare?" titles. Kept after the dialog closes, so the title
+    /// never flashes empty quotes («») while the dialog slides away.
+    @State private var dialogName = ""
     /// The monthly total as shown on screen: counts up from 0 when the app opens.
     @State private var shownMonthly: Double = 0
 
@@ -54,7 +57,7 @@ struct HomeView: View {
                 .padding(.bottom, Space.s6)
             }
             // "Interrompere?" (a second dialog, on the scroll view so the two never compete).
-            .confirmationDialog("Interrompere «\(stopping?.name ?? "")»?",
+            .confirmationDialog("Interrompere «\(dialogName)»?",
                                 isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
                                 titleVisibility: .visible,
                                 presenting: stopping) { item in
@@ -74,7 +77,7 @@ struct HomeView: View {
         .sheet(item: $editing) { item in
             SubscriptionFormView(subscription: item)
         }
-        .confirmationDialog("Eliminare «\(deleting?.name ?? "")»?",
+        .confirmationDialog("Eliminare «\(dialogName)»?",
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible,
                             presenting: deleting) { item in
@@ -124,14 +127,14 @@ struct HomeView: View {
         counted.reduce(0.0) { $0 + $1.yearlyCents }
     }
 
-    /// Renewals within the next week (paused ones do not renew).
+    /// Real charges within the next week (paused ones do not renew; renewals inside a free trial cost nothing).
     private var upcoming: [Subscription] {
-        activeSubscriptions.filter { !$0.isPaused && $0.daysUntilRenewal() <= upcomingDays }
+        activeSubscriptions.filter { !$0.isPaused && $0.daysUntilCharge() <= upcomingDays }
     }
 
     /// Default order: the next renewal first.
     private var sortedSubscriptions: [Subscription] {
-        activeSubscriptions.sorted { $0.nextRenewal() < $1.nextRenewal() }
+        activeSubscriptions.sorted { $0.nextCharge() < $1.nextCharge() }
     }
 
     /// What each category costs per month, biggest first (drives the bar and the legend).
@@ -200,7 +203,8 @@ struct HomeView: View {
     // MARK: Hero: the monthly total, big
 
     private var yearlyLine: String {
-        let count = subscriptions.count
+        // Interrupted ones live in the Interrotti list, so they are not counted here.
+        let count = activeSubscriptions.count
         let word = count == 1 ? "abbonamento" : "abbonamenti"
         return "\(Money.string(yearlyCents)) all’anno · \(count) \(word)"
     }
@@ -330,8 +334,8 @@ struct HomeView: View {
                     isOpen: openRow == pair.element.persistentModelID,
                     onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
                     secondary: SwipeAction(title: "Interrompi", symbol: "stop.circle", tint: Theme.ink,
-                                           perform: { stopping = pair.element }),
-                    onDelete: { deleting = pair.element },
+                                           perform: { askStop(pair.element) }),
+                    onDelete: { askDelete(pair.element) },
                     onTap: {
                         Haptics.selection()
                         editing = pair.element
@@ -358,6 +362,18 @@ struct HomeView: View {
             try? modelContext.save()
         }
         AppLog.info("Abbonamento eliminato (scorrimento)")
+    }
+
+    /// Opens "Interrompere «…»?" (the name is stored first, see `dialogName`).
+    private func askStop(_ item: Subscription) {
+        dialogName = item.name
+        stopping = item
+    }
+
+    /// Opens "Eliminare «…»?" (the name is stored first, see `dialogName`).
+    private func askDelete(_ item: Subscription) {
+        dialogName = item.name
+        deleting = item
     }
 
     /// Interrupts for real (after the confirmation): it leaves the lists and totals, its history stays.
@@ -424,7 +440,7 @@ struct HomeView: View {
                             onOpenChange: { open in openRow = open ? item.persistentModelID : nil },
                             secondary: SwipeAction(title: "Riattiva", symbol: "arrow.uturn.backward",
                                                    tint: accent.color, perform: { reactivate(item) }),
-                            onDelete: { deleting = item },
+                            onDelete: { askDelete(item) },
                             onTap: {
                                 Haptics.selection()
                                 editing = item
