@@ -203,6 +203,8 @@ Counts only **confirmed** payments, by their due date. Interrupted subscriptions
 
 ### Impostazioni
 - Sections as flat rows: **Aspetto** (Tema: Automatico/Chiaro/Scuro; Colore principale), **Lingua** (Italiano / English), **Promemoria** (default time, days before), **Categorie**, **Dati** (Esporta, Importa), **Informazioni** (version).
+- **Promemoria (built in build 16, 23 Nov 2026):** a switch "Avvisi di rinnovo" (on by default; "Quanti giorni prima lo scegli in ogni abbonamento, in Più dettagli.") and, when on, "Ora dell'avviso" (time picker, default 9:00). If notifications for Cycle are off in iPhone Settings, a line says so with "Apri Impostazioni iPhone". Each subscription keeps its own switch and days before (0–30, default on, 1 day) in the form's Più dettagli › Promemoria.
+- **Renewal reminders:** planned on the phone (local notifications). Each active subscription with its switch on gets a reminder for its next 2 real charges (interrupted, paused and in-trial renewals get none), at the chosen time, N days before. Text: "Netflix si rinnova domani" / "€ 13,99 · Carta Visa" (payment method only if set; "oggi", "domani", "tra N giorni"). The first charge after a free trial: "La prova di Disney+ sta per finire" / "Primo addebito domani: € 8,99" Re-planned whenever the app opens, any subscription changes, or the settings change; at most 60 (iPhone allows 64 per app). A reminder whose time has already passed is not sent.
 - Row icons never touch the separators (16 gap).
 
 ### Stati vuoti

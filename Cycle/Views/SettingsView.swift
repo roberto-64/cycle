@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Skeleton of Impostazioni: only Aspetto (theme + accent colour) for now,
 /// so the light and dark colours can be checked on the phone.
@@ -14,6 +15,12 @@ struct SettingsView: View {
     @AppStorage(AutoBackup.lastKey) private var lastAutoBackup: Double = 0
     @AppStorage("lastBackup") private var lastBackup: Double = 0
     @AppStorage("backupReminderDays") private var reminderDays = 30
+    // Renewal reminders (see Services/Notifier.swift)
+    @AppStorage(Notifier.renewalsOnKey) private var renewalsOn = true
+    @AppStorage(Notifier.hourKey) private var reminderHour = 9
+    @AppStorage(Notifier.minuteKey) private var reminderMinute = 0
+    /// False when notifications for Cycle are turned off in iPhone's own Settings.
+    @State private var notificationsAllowed = true
     @State private var shareItem: ShareItem?
     @State private var showImport = false
     @State private var exportFailed = false
@@ -100,6 +107,10 @@ struct SettingsView: View {
 
                     Hairline()
 
+                    reminderSection
+
+                    Hairline()
+
                     dataSection
 
                     Hairline()
@@ -129,6 +140,72 @@ struct SettingsView: View {
         }
         .alert("Esportazione non riuscita", isPresented: $exportFailed) {
             Button("OK", role: .cancel) {}
+        }
+        .onAppear { Notifier.checkAllowed { notificationsAllowed = $0 } }
+        // Coming back from iPhone Settings: check again.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Notifier.checkAllowed { notificationsAllowed = $0 }
+        }
+    }
+
+    // MARK: Promemoria (renewal reminders)
+
+    /// The reminder time as a date, for the time picker (only hour and minute are kept).
+    private var reminderTime: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: reminderHour, minute: reminderMinute, second: 0, of: Date()) ?? Date()
+        } set: { new in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: new)
+            reminderHour = parts.hour ?? 9
+            reminderMinute = parts.minute ?? 0
+            Notifier.rescheduleRenewals(modelContext)
+        }
+    }
+
+    /// One switch for all renewal reminders and the time they arrive. Each subscription keeps its own switch
+    /// and "how many days before" in its form (Più dettagli › Promemoria).
+    private var reminderSection: some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text("Promemoria")
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+
+            Toggle(isOn: $renewalsOn) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Avvisi di rinnovo")
+                        .font(AppFont.sans(17))
+                        .foregroundStyle(Theme.ink)
+                    Text("Quanti giorni prima lo scegli in ogni abbonamento, in Più dettagli.")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                }
+            }
+            .toggleStyle(BounceToggleStyle())
+            .onChange(of: renewalsOn) { _, _ in
+                Notifier.rescheduleRenewals(modelContext)
+            }
+
+            if renewalsOn {
+                DatePicker(selection: reminderTime, displayedComponents: .hourAndMinute) {
+                    Text("Ora dell’avviso")
+                        .font(AppFont.sans(17))
+                        .foregroundStyle(Theme.ink)
+                }
+                .frame(minHeight: 44)
+
+                if !notificationsAllowed {
+                    VStack(alignment: .leading, spacing: Space.s1) {
+                        Text("Le notifiche di Cycle sono spente nelle Impostazioni dell’iPhone, quindi gli avvisi non arrivano.")
+                            .font(AppFont.sans(13))
+                            .foregroundStyle(Theme.mut)
+                        actionRow("Apri Impostazioni iPhone", symbol: "arrow.up.right") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

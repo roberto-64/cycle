@@ -1,11 +1,23 @@
 import Foundation
+import SwiftData
 import UserNotifications
 
-/// Local notifications. For now only the "save a copy of your data" reminder;
-/// the renewal reminders of the subscriptions will be added here later.
+/// Local notifications (planned on the phone, no server): the "save a copy of your data" reminder and the
+/// renewal reminders ("Netflix si rinnova domani").
 enum Notifier {
     static let prefix = "cy."
     static let backupID = prefix + "backup"
+    /// Every renewal reminder's identifier starts with this, so they can all be replaced at once.
+    static let renewalPrefix = prefix + "r."
+
+    // Settings (Impostazioni › Promemoria)
+    static let renewalsOnKey = "renewalRemindersOn"
+    static let hourKey = "renewalReminderHour"
+    static let minuteKey = "renewalReminderMinute"
+    /// iPhone keeps at most 64 planned notifications per app; leave room for the backup reminder.
+    static let maxRenewalReminders = 60
+    /// How many upcoming charges of each subscription get a reminder (re-planned every time the app opens).
+    static let chargesPerSubscription = 2
 
     static func requestAuthorization() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
@@ -41,6 +53,121 @@ enum Notifier {
             fire = today > Date() ? today : (cal.date(byAdding: .day, value: 1, to: today) ?? today)
         }
         schedule(at: fire)
+    }
+
+    // MARK: Renewal reminders
+
+    /// Re-plans every renewal reminder from the saved subscriptions. Called when the app opens, whenever a
+    /// subscription changes (added, edited, interrupted, reactivated, deleted, restored) and when the settings change.
+    static func rescheduleRenewals(_ context: ModelContext) {
+        let subscriptions = (try? context.fetch(FetchDescriptor<Subscription>())) ?? []
+        rescheduleRenewals(subscriptions)
+    }
+
+    /// One planned reminder, worked out on the main thread (the subscriptions are not read anywhere else).
+    private struct Planned {
+        let fire: Date
+        let title: String
+        let body: String
+    }
+
+    static func rescheduleRenewals(_ subscriptions: [Subscription], now: Date = Date()) {
+        let d = UserDefaults.standard
+        let on = d.object(forKey: renewalsOnKey) as? Bool ?? true
+        let hour = d.object(forKey: hourKey) as? Int ?? 9
+        let minute = d.object(forKey: minuteKey) as? Int ?? 0
+
+        var planned: [Planned] = []
+        if on {
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: now)
+            // Interrupted and paused ones never renew; each subscription has its own switch and "days before".
+            for sub in subscriptions where sub.isActive && sub.reminderEnabled {
+                let daysBefore = max(0, sub.reminderDaysBefore)
+                var found = 0
+                var n = 0
+                var previousWasTrial = false
+                while found < chargesPerSubscription && n < 5000 {
+                    let date = sub.renewalDate(n, calendar: calendar)
+                    n += 1
+                    if sub.isInTrial(on: date, calendar: calendar) {
+                        previousWasTrial = true
+                        continue
+                    }
+                    // True only for the very first charge right after the trial.
+                    let firstAfterTrial = previousWasTrial
+                    previousWasTrial = false
+                    let chargeDay = calendar.startOfDay(for: date)
+                    guard chargeDay >= today else { continue }
+                    found += 1
+                    guard let reminderDay = calendar.date(byAdding: .day, value: -daysBefore, to: chargeDay),
+                          let fire = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: reminderDay),
+                          fire > now else { continue }
+                    // The first charge after a free trial gets its own wording: it is the moment to cancel.
+                    planned.append(text(for: sub, daysBefore: daysBefore, firstAfterTrial: firstAfterTrial, fire: fire))
+                }
+            }
+            planned.sort { $0.fire < $1.fire }
+            if planned.count > maxRenewalReminders { planned = Array(planned.prefix(maxRenewalReminders)) }
+            if !planned.isEmpty { askOnce() }
+        }
+
+        let toAdd = planned
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let old = requests.map(\.identifier).filter { $0.hasPrefix(renewalPrefix) }
+            center.removePendingNotificationRequests(withIdentifiers: old)
+            for (index, item) in toAdd.enumerated() {
+                let content = UNMutableNotificationContent()
+                content.title = item.title
+                content.body = item.body
+                content.sound = .default
+                let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: item.fire)
+                let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+                center.add(UNNotificationRequest(identifier: renewalPrefix + String(index), content: content, trigger: trigger))
+            }
+            AppLog.info("Promemoria rinnovi pianificati: \(toAdd.count)")
+        }
+    }
+
+    /// "Netflix si rinnova domani" / "€ 13,99 · Carta Visa", or for the first charge after a free trial
+    /// "La prova di Disney+ sta per finire" / "Primo addebito domani: € 8,99"
+    private static func text(for sub: Subscription, daysBefore: Int, firstAfterTrial: Bool, fire: Date) -> Planned {
+        let when: String
+        switch daysBefore {
+        case 0: when = "oggi"
+        case 1: when = "domani"
+        default: when = "tra \(daysBefore) giorni"
+        }
+        let amount = Money.string(Double(sub.amountCents))
+        if firstAfterTrial {
+            return Planned(fire: fire,
+                           title: "La prova di \(sub.name) sta per finire",
+                           body: "Primo addebito \(when): \(amount)")
+        }
+        let method = sub.paymentMethod.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Planned(fire: fire,
+                       title: "\(sub.name) si rinnova \(when)",
+                       body: method.isEmpty ? amount : "\(amount) · \(method)")
+    }
+
+    /// The system asks for permission only once; do it the first time a reminder is actually wanted.
+    private static func askOnce() {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "askedNotifications") {
+            d.set(true, forKey: "askedNotifications")
+            requestAuthorization()
+        }
+    }
+
+    /// Whether iPhone currently lets Cycle show notifications (false if they were turned off in iPhone Settings).
+    static func checkAllowed(_ done: @escaping (Bool) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let allowed = settings.authorizationStatus == .authorized
+                || settings.authorizationStatus == .provisional
+                || settings.authorizationStatus == .notDetermined
+            DispatchQueue.main.async { done(allowed) }
+        }
     }
 
     static func cancelBackupReminder() {

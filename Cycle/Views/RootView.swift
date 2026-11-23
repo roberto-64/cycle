@@ -12,6 +12,8 @@ struct RootView: View {
 
     /// Charges that have not been confirmed yet (the number on the Pagamenti tab).
     @Query(filter: #Predicate<Payment> { $0.isPaid == false }) private var unpaid: [Payment]
+    /// All subscriptions, only to notice when anything that affects a renewal reminder changes.
+    @Query private var subscriptions: [Subscription]
 
     @State private var tab: AppTab = .home
     /// The screens opened so far. A screen is only built the first time you open it, so its entrance animation
@@ -49,6 +51,10 @@ struct RootView: View {
         .task {
             CategoryStore.seedIfNeeded(modelContext)
             appBecameActive()
+        }
+        // Any change that moves a reminder (added, edited, interrupted, deleted, restored) re-plans them all.
+        .onChange(of: reminderSignature) { _, _ in
+            Notifier.rescheduleRenewals(subscriptions)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -102,6 +108,27 @@ struct RootView: View {
         return unpaid.filter { $0.dueDate < tomorrow }.count
     }
 
+    /// A fingerprint of everything that decides when and what a renewal reminder says.
+    private var reminderSignature: Int {
+        var hasher = Hasher()
+        for sub in subscriptions {
+            hasher.combine(sub.persistentModelID)
+            hasher.combine(sub.name)
+            hasher.combine(sub.amountCents)
+            hasher.combine(sub.cycleEvery)
+            hasher.combine(sub.cycleUnit.rawValue)
+            hasher.combine(sub.firstPaymentDate)
+            hasher.combine(sub.paymentMethod)
+            hasher.combine(sub.reminderEnabled)
+            hasher.combine(sub.reminderDaysBefore)
+            hasher.combine(sub.isPaused)
+            hasher.combine(sub.isTrial)
+            hasher.combine(sub.trialEndDate)
+            hasher.combine(sub.endedAt)
+        }
+        return hasher.finalize()
+    }
+
     private func openNew() {
         showNew = true
     }
@@ -115,6 +142,8 @@ struct RootView: View {
         PaymentService.sync(modelContext)
         AutoBackup.runIfDue(modelContext)
         Notifier.rescheduleBackupReminder(hasData: BackupService.entryCount(modelContext) > 0)
+        // Time has passed since last time: plan the next renewal reminders.
+        Notifier.rescheduleRenewals(modelContext)
     }
 
     /// If Cycle had data when it last left the screen and now opens empty, something wiped it:
