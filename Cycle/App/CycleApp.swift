@@ -42,6 +42,12 @@ struct CycleApp: App {
         }
     }()
 
+    /// Lets reminders show as a banner even while Cycle is open (iPhone hides them otherwise).
+    private let notifications: Bool = {
+        Notifier.installForegroundBanners()
+        return true
+    }()
+
     @AppStorage("accent") private var accentID = "forest"
     @AppStorage("appearance") private var appearance = "light"
 

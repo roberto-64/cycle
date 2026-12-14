@@ -21,6 +21,8 @@ struct SettingsView: View {
     @AppStorage(Notifier.minuteKey) private var reminderMinute = 0
     /// False when notifications for Cycle are turned off in iPhone's own Settings.
     @State private var notificationsAllowed = true
+    /// Shows "Arriva tra 5 secondi…" under the test button for a moment.
+    @State private var testSent = false
     @State private var shareItem: ShareItem?
     @State private var showImport = false
     @State private var exportFailed = false
@@ -192,6 +194,25 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.ink)
                 }
                 .frame(minHeight: 44)
+
+                Hairline()
+                actionRow("Invia un avviso di prova", symbol: "bell") {
+                    Notifier.sendTest(modelContext)
+                    withAnimation(Motion.spring) { testSent = true }
+                    // Permission may have just been asked: check again shortly after.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        Notifier.checkAllowed { notificationsAllowed = $0 }
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                        withAnimation(Motion.spring) { testSent = false }
+                    }
+                }
+                if testSent && notificationsAllowed {
+                    Text("Arriva tra 5 secondi, anche con l’app aperta.")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                        .transition(.opacity)
+                }
 
                 if !notificationsAllowed {
                     VStack(alignment: .leading, spacing: Space.s1) {

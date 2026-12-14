@@ -23,6 +23,59 @@ enum Notifier {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+    // MARK: Showing reminders while Cycle is open
+
+    /// By default iPhone throws away a notification that arrives while its app is on screen. This delegate asks
+    /// for the normal banner, sound and a place in Notification Centre instead. Set once, when the app starts.
+    private final class ForegroundBanners: NSObject, UNUserNotificationCenterDelegate {
+        func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                    willPresent notification: UNNotification,
+                                    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+            completionHandler([.banner, .list, .sound])
+        }
+    }
+
+    /// Kept alive here: the notification centre only holds the delegate weakly.
+    private static let foregroundBanners = ForegroundBanners()
+
+    static func installForegroundBanners() {
+        UNUserNotificationCenter.current().delegate = foregroundBanners
+    }
+
+    // MARK: Test reminder (Impostazioni › Promemoria › Invia un avviso di prova)
+
+    static let testID = prefix + "test"
+
+    /// Sends a sample reminder in 5 seconds, worded like a real one for the subscription that renews next
+    /// (or a plain sample if there are none). Asks for permission first if it was never asked.
+    static func sendTest(_ context: ModelContext) {
+        let subscriptions = (try? context.fetch(FetchDescriptor<Subscription>())) ?? []
+        let next = subscriptions.filter { $0.isActive }.min { $0.nextCharge() < $1.nextCharge() }
+        let sample: (title: String, body: String)
+        if let next {
+            let planned = text(for: next, daysBefore: 1, firstAfterTrial: false, fire: Date())
+            sample = (planned.title, planned.body)
+        } else {
+            sample = ("Avviso di prova", "Così arriveranno i promemoria dei rinnovi.")
+        }
+        let center = UNUserNotificationCenter.current()
+        UserDefaults.standard.set(true, forKey: "askedNotifications")
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else {
+                AppLog.info("Avviso di prova: notifiche non permesse")
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = sample.title
+            content.body = sample.body
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+            center.removePendingNotificationRequests(withIdentifiers: [testID])
+            center.add(UNNotificationRequest(identifier: testID, content: content, trigger: trigger))
+            AppLog.info("Avviso di prova pianificato tra 5 secondi")
+        }
+    }
+
     /// Re-plans the backup reminder from the saved settings. Called whenever the app opens and after an export.
     /// "Mai" (0 days) or an empty app means no reminder. If the copy is already overdue, the reminder
     /// goes to the next 9:00, so it comes once instead of never.
@@ -99,6 +152,8 @@ enum Notifier {
                     previousWasTrial = false
                     let chargeDay = calendar.startOfDay(for: date)
                     guard chargeDay >= today else { continue }
+                    // Already confirmed today: no "si rinnova oggi" reminder for something already paid.
+                    if sub.isConfirmedToday(date, today: now, calendar: calendar) { continue }
                     found += 1
                     guard let reminderDay = calendar.date(byAdding: .day, value: -daysBefore, to: chargeDay),
                           let fire = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: reminderDay),

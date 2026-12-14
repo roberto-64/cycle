@@ -264,7 +264,7 @@ struct PaymentsView: View {
             payment.paidDate = Date.now
         }
         try? modelContext.save()
-        Haptics.success()
+        // No haptic here: the row already played its "boing" when it filled up.
         AppLog.info("Pagamento confermato (tenendo premuto)")
     }
 
@@ -276,7 +276,7 @@ struct PaymentsView: View {
             payment.paidDate = nil
         }
         try? modelContext.save()
-        Haptics.light()
+        Haptics.undo()
         AppLog.info("Conferma pagamento annullata")
     }
 
@@ -289,7 +289,7 @@ struct PaymentsView: View {
             }
         }
         try? modelContext.save()
-        Haptics.success()
+        Haptics.cascade(waiting.count)
         AppLog.info("Confermati \(waiting.count) pagamenti in una volta")
     }
 }
@@ -466,7 +466,7 @@ private struct PaymentRowView: View {
         completed = true
         hapticTask?.cancel()
         hapticTask = nil
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        Haptics.boing()
         withAnimation(Motion.bounce) { pop = true }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 160_000_000)
@@ -475,18 +475,22 @@ private struct PaymentRowView: View {
         onHoldConfirm?()
     }
 
-    /// A soft purr that gets a little stronger while the row fills: a quick run of small taps.
+    /// A "winding up" ratchet while the row fills: crisp ticks that speed up and get stronger, like a spring being
+    /// wound, so the boing at the end feels like its release. (Build 17: the old soft purr was too faint to feel.)
     private func startBuzz() {
         hapticTask?.cancel()
+        let total = holdTime
         hapticTask = Task { @MainActor in
-            // The softest impact style, light and slowly rising (about 0.12 to 0.45), so it purrs rather than buzzes.
-            let generator = UIImpactFeedbackGenerator(style: .soft)
+            let generator = UIImpactFeedbackGenerator(style: .rigid)
             generator.prepare()
-            var step = 0
-            while !Task.isCancelled && step < 14 {
-                generator.impactOccurred(intensity: min(1, 0.12 + 0.025 * Double(step)))
-                step += 1
-                try? await Task.sleep(nanoseconds: 50_000_000)
+            var elapsed = 0.0
+            while !Task.isCancelled && elapsed < total - 0.03 {
+                let t = elapsed / total
+                // Strength 0.4 → 1.0; the gap between ticks shrinks from 0.11 s to 0.03 s (about 11 ticks).
+                generator.impactOccurred(intensity: CGFloat(min(1, 0.4 + 0.6 * t)))
+                let gap = 0.11 - 0.08 * t
+                try? await Task.sleep(nanoseconds: UInt64(gap * 1_000_000_000))
+                elapsed += gap
             }
         }
     }

@@ -299,6 +299,43 @@ enum Haptics {
     static func warning() {
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
+
+    // MARK: Playful patterns (hold-to-confirm payments)
+
+    /// One tap: style, strength 0...1, wait before the NEXT tap in seconds.
+    typealias Tap = (style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat, wait: Double)
+
+    private static let boingTaps: [Tap] = [(.heavy, 1.0, 0.09), (.medium, 0.75, 0.08), (.light, 0.5, 0)]
+
+    /// Plays taps one after another.
+    static func pattern(_ taps: [Tap]) {
+        Task { @MainActor in
+            for tap in taps {
+                UIImpactFeedbackGenerator(style: tap.style).impactOccurred(intensity: tap.intensity)
+                if tap.wait > 0 { try? await Task.sleep(nanoseconds: UInt64(tap.wait * 1_000_000_000)) }
+            }
+        }
+    }
+
+    /// The row is full: a big thump that bounces twice and settles ("boing"), in time with the row's bounce.
+    static func boing() {
+        pattern(boingTaps)
+    }
+
+    /// A confirmation taken back: a quick step down, the opposite of the boing.
+    static func undo() {
+        let taps: [Tap] = [(.medium, 0.8, 0.07), (.soft, 0.6, 0)]
+        pattern(taps)
+    }
+
+    /// "Conferma tutti": one quick tap per payment (up to 6), then the boing.
+    static func cascade(_ count: Int) {
+        var taps: [Tap] = []
+        for i in 0..<min(max(count, 1), 6) {
+            taps.append((.rigid, CGFloat(0.5 + 0.08 * Double(i)), 0.06))
+        }
+        pattern(taps + boingTaps)
+    }
 }
 
 // MARK: - Reusable pieces

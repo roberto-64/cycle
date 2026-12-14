@@ -42,12 +42,23 @@ extension Subscription {
         return calendar.startOfDay(for: date) <= calendar.startOfDay(for: end)
     }
 
-    /// The next day money is actually taken: the next renewal on or after today that is not inside the free trial.
+    /// True when today's charge has already been confirmed in Pagamenti, so it no longer counts as "coming up".
+    /// (Only today can be confirmed ahead of the rest: payments exist only up to today.)
+    func isConfirmedToday(_ date: Date, today: Date = Date.now, calendar: Calendar = .current) -> Bool {
+        let start = calendar.startOfDay(for: today)
+        guard calendar.startOfDay(for: date) == start else { return false }
+        return payments.contains { $0.isPaid && PaymentService.day(of: $0, calendar: calendar) == start }
+    }
+
+    /// The next day money is actually taken: the next renewal on or after today that is not inside the free trial
+    /// and not already confirmed (a subscription added and paid today next renews in a month, not "oggi").
     func nextCharge(from today: Date = Date.now, calendar: Calendar = .current) -> Date {
         let start = calendar.startOfDay(for: today)
         var n = 0
         var date = firstPaymentDate
-        while (date < start || isInTrial(on: date, calendar: calendar)) && n < 5000 {
+        while (date < start
+               || isInTrial(on: date, calendar: calendar)
+               || isConfirmedToday(date, today: today, calendar: calendar)) && n < 5000 {
             n += 1
             date = renewalDate(n, calendar: calendar)
         }
