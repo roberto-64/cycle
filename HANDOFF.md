@@ -27,11 +27,11 @@ Defaults: euros (the only currency). **UI language Italian by default, English s
 
 ### Platform and delivery (same workflow as Scoot)
 - **Native SwiftUI + SwiftData, iOS 17+, iPhone only, portrait, fully local.** No backend, no accounts.
-- **The user has no Mac.** Builds run on a GitHub Actions macOS runner. XcodeGen generates the Xcode project from `project.yml`, and the workflow produces an **unsigned .ipa**. Scoot's workflow had to use `macos-15-intel` because the arm64 runners were unavailable; start from Scoot's `.github/workflows/build.yml`.
+- **The user has no Mac.** Builds run on a GitHub Actions macOS runner. XcodeGen generates the Xcode project from `project.yml`, and the workflow produces an **unsigned .ipa**. The workflow runs on `macos-15-intel`: do not switch to the Apple Silicon runner (`macos-15`). Scoot (2 Nov) and Hush (4 Nov) both asked for it, waited 15 minutes without ever getting a machine, and were cancelled. **No `brew install` for build tools:** Homebrew no longer makes ready-made packages for Intel Macs, so it compiles them from scratch (build 17 took ~15 min because of `brew install xcodegen`). Since 14 Dec 2026 (commit `c1385ed`) the workflow downloads the official XcodeGen release zip instead; the version is set once in `build.yml` as `XCODEGEN_VERSION` (2.49.0), and the step fails in seconds if `xcodegen --version` doesn't run. A build now takes about 2 minutes.
 - **Install with Signulous.** Certificates can be revoked and the app reinstalled, so data can be lost: plan an in-app backup (export/import) early.
 - **STORAGE RULE (never break it): the database is private and has its own name.** `CycleApp` builds `ModelConfiguration("Cycle", url: Application Support/Cycle.store)`. Never use the default `.modelContainer(for:)` or `ModelContainer(for:)` without a URL: Signulous gives every sideloaded app the same shared App Group, SwiftData's default `default.store` goes there, and two apps then convert the same file back and forth and wipe each other. On 11 Nov 2026 this wiped all of Scoot's data (and Cycle's test data). Any other file the app writes also stays in its own container, never in a shared group. Safeguards in code: `StoreInfo` (path, shared-folder check; the app calls `fatalError` at launch if the path is shared) and Settings → Informazioni, which shows the version, "Privato" and the full path so it can be checked on the phone.
 - **Claude cannot compile Swift in its sandbox.** Every build is checked by the GitHub Actions run; the user pastes back the red error lines (or the `build-log` artifact) and Claude fixes them.
-- **The repo is private.** Private repos get fewer free macOS build minutes than public ones. Keep an eye on usage; if minutes run out, the options are making the repo public (it holds no personal data or secrets) or waiting for the monthly reset.
+- **The repo is public** (since 14 Dec 2026, so GitHub builds no longer use the monthly minutes). It holds no keys, passwords or personal data, and that must stay true: never commit backups, logs, real subscription data or anything secret. Every push to `main` still starts a build, so keep bundling changes into one build.
 - **Android is deferred.** SwiftUI cannot be reused for Android. Do not spend time on it.
 
 ### Design (locked in `DESIGN.md`)
@@ -155,7 +155,7 @@ No `Localizable.xcstrings` yet, so English shows Italian text for now.
 
 ## 9. Setup and run instructions
 
-1. Claude commits files to the private repo `roberto-64/cycle` (after the user's OK each time).
+1. Claude commits files to the repo `roberto-64/cycle` (public since 14 Dec 2026; after the user's OK each time).
 2. The **Build IPA** workflow runs on every push to `main` (and can be started by hand in the Actions tab).
 3. On success, download the `Cycle-ipa` artifact, unzip it, upload the .ipa to Signulous and install it on the iPhone.
 4. On failure, send Claude the red error lines or the `build-log` artifact.
