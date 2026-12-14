@@ -42,6 +42,8 @@ struct SubscriptionDTO: Codable {
     var createdAt: Date
     /// When it was interrupted, or nil. Missing in backups made before interrupting existed (decodes as nil).
     var endedAt: Date?
+    /// How many payments it has when paid only a fixed number of times, or nil. Missing in older backups (nil).
+    var paymentLimit: Int?
     /// Position in `BackupFile.categories`, or nil when the subscription had no category.
     var categoryIndex: Int?
     var payments: [PaymentDTO]
@@ -99,7 +101,7 @@ enum BackupService {
                 paymentMethod: s.paymentMethod, reminderEnabled: s.reminderEnabled,
                 reminderDaysBefore: s.reminderDaysBefore, notes: s.notes, isPaused: s.isPaused,
                 isTrial: s.isTrial, trialEndDate: s.trialEndDate, createdAt: s.createdAt,
-                endedAt: s.endedAt, categoryIndex: index, payments: payments))
+                endedAt: s.endedAt, paymentLimit: s.paymentLimit, categoryIndex: index, payments: payments))
         }
 
         let file = BackupFile(version: 1, exportedAt: Date(), categories: categoryDTOs, subscriptions: subscriptionDTOs)
@@ -148,6 +150,7 @@ enum BackupService {
             s.trialEndDate = d.trialEndDate
             s.createdAt = d.createdAt
             s.endedAt = d.endedAt
+            s.paymentLimit = d.paymentLimit
             context.insert(s)
             if let i = d.categoryIndex, categories.indices.contains(i) {
                 s.category = categories[i]

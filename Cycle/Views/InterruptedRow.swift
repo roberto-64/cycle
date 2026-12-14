@@ -6,9 +6,11 @@ struct InterruptedRow: View {
     let subscription: Subscription
 
     private var endedText: String {
-        guard let end = subscription.endedAt else { return "Interrotto" }
+        // Stopped by hand: "Interrotto il …"; its fixed number of payments ran out: "Terminato il …".
+        let word = subscription.endedAt == nil ? "Terminato" : "Interrotto"
+        guard let end = subscription.stoppedDay else { return word }
         let day = end.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
-        return "Interrotto il \(day)"
+        return "\(word) il \(day)"
     }
 
     /// "al mese", "all’anno", "ogni 3 mesi"...

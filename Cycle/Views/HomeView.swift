@@ -104,19 +104,20 @@ struct HomeView: View {
 
     /// Everything that has not been interrupted (those live in the Interrotti list at the bottom).
     private var activeSubscriptions: [Subscription] {
-        subscriptions.filter { $0.endedAt == nil }
+        subscriptions.filter { !$0.isInterrupted }
     }
 
     /// Interrupted subscriptions, the most recently interrupted first.
     private var interrupted: [Subscription] {
         subscriptions
-            .filter { $0.endedAt != nil }
-            .sorted { ($0.endedAt ?? .distantPast) > ($1.endedAt ?? .distantPast) }
+            .filter { $0.isInterrupted }
+            .sorted { ($0.stoppedDay ?? .distantPast) > ($1.stoppedDay ?? .distantPast) }
     }
 
     /// Paused subscriptions and running free trials cost nothing, so they are left out of the totals.
     private var counted: [Subscription] {
-        activeSubscriptions.filter { !$0.isPaused && !$0.isInTrialNow }
+        // Not counted: paused, in a running free trial, or paid only a fixed number of times (not an ongoing cost).
+        activeSubscriptions.filter { !$0.isPaused && !$0.isInTrialNow && !$0.hasPlannedEnd }
     }
 
     private var monthlyCents: Double {
@@ -396,6 +397,8 @@ struct HomeView: View {
         withAnimation(Motion.spring) {
             openRow = nil
             item.endedAt = nil
+            // A finished one renews again from now on (its fixed number of payments is lifted).
+            item.paymentLimit = nil
             item.createdAt = Date.now
         }
         try? modelContext.save()

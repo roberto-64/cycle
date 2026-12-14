@@ -77,7 +77,8 @@ struct CalendarView: View {
             }
             var isFirst = true
             var count = 0
-            while date < end && count < 400 {
+            // `isWithinLimit`: a subscription paid only a fixed number of times shows no charge after its last one.
+            while date < end && count < 400 && sub.isWithinLimit(n) {
                 // A renewal inside the free trial costs nothing, so it is not shown.
                 if !sub.isInTrial(on: date, calendar: calendar) {
                     found.append((sub, date, isFirst))

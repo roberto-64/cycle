@@ -693,10 +693,13 @@ struct StatsSnapshot {
         paidCents = inRange.reduce(0) { $0 + $1.amountCents }
         paidCount = inRange.count
         // What costs money now: not paused, not interrupted, and not in a free trial that is still running.
-        let active = subscriptions.filter { $0.isActive && !$0.isInTrialNow }
+        // A subscription paid only a fixed number of times is not an ongoing cost either.
+        let active = subscriptions.filter { $0.isActive && !$0.isInTrialNow && !$0.hasPlannedEnd }
         monthlyCents = active.reduce(0) { $0 + $1.monthlyCents }
         yearlyCents = active.reduce(0) { $0 + $1.yearlyCents }
-        let interrupted = subscriptions.filter { $0.isInterrupted }
+        // Risparmiato: only what was cancelled. One paid a fixed number of times was never going to renew,
+        // so finishing it saves nothing.
+        let interrupted = subscriptions.filter { $0.isInterrupted && !$0.hasPlannedEnd }
         interruptedCount = interrupted.count
         savedYearlyCents = interrupted.reduce(0) { $0 + $1.yearlyCents }
 

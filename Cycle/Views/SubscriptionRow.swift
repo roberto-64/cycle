@@ -102,6 +102,11 @@ struct SubscriptionRow: View {
             Label("In pausa", systemImage: "pause.circle")
                 .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
+        } else if let end = subscription.plannedEndDay {
+            // Paid only a fixed number of times: when it ends, instead of when it renews.
+            Text(EndText.string(end))
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
         } else if isSoon {
             // Gives a little wiggle every few seconds, to catch the eye.
             Text(RenewalText.string(days: subscription.daysUntilCharge()))

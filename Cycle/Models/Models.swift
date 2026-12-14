@@ -80,6 +80,10 @@ final class Subscription {
     /// When the subscription was interrupted (cancelled), or nil while it is running. An interrupted subscription
     /// leaves Home, Calendario and the totals, but its past payments stay in the statistics.
     var endedAt: Date?
+    /// Set when it is paid only a fixed number of times ("Quanto dura? › Per un periodo"): how many payments, the
+    /// first one included. nil = it renews for ever. After the last paid period it moves to Interrotti by itself
+    /// ("Terminato il …"), and it never counts in the "al mese" / "all'anno" totals.
+    var paymentLimit: Int?
 
     var category: Category?
 
@@ -102,11 +106,40 @@ final class Subscription {
 
     // MARK: Derived values
 
-    /// True once it has been interrupted (see `endedAt`).
-    var isInterrupted: Bool { endedAt != nil }
+    /// True when it has a fixed number of payments (see `paymentLimit`).
+    var hasPlannedEnd: Bool { paymentLimit != nil }
 
-    /// Counts in the lists, totals, calendar and new payments: neither paused nor interrupted.
-    var isActive: Bool { !isPaused && endedAt == nil }
+    /// False for renewal number `n` (0 = the first payment) once the fixed number of payments is used up.
+    func isWithinLimit(_ n: Int) -> Bool {
+        guard let limit = paymentLimit else { return true }
+        return n < max(1, limit)
+    }
+
+    /// With a fixed number of payments: the last day the last payment covers (the day before the renewal that
+    /// will not happen). For 1 monthly payment on 14 Dec: 13 Jan.
+    var plannedEndDay: Date? {
+        guard let limit = paymentLimit else { return nil }
+        let calendar = Calendar.current
+        let next = calendar.startOfDay(for: renewalDate(max(1, limit), calendar: calendar))
+        return calendar.date(byAdding: .day, value: -1, to: next) ?? next
+    }
+
+    /// True from the day after `plannedEndDay`.
+    var isFinished: Bool {
+        guard let end = plannedEndDay else { return false }
+        return Calendar.current.startOfDay(for: Date.now) > end
+    }
+
+    /// True once it has been interrupted by hand (see `endedAt`) or its fixed number of payments has run out.
+    var isInterrupted: Bool { endedAt != nil || isFinished }
+
+    /// Counts in the lists, calendar and new payments: neither paused nor interrupted nor finished.
+    var isActive: Bool { !isPaused && !isInterrupted }
+
+    /// The day it stopped: when it was interrupted by hand, or the end of its last paid period.
+    var stoppedDay: Date? {
+        endedAt ?? (isFinished ? plannedEndDay : nil)
+    }
 
     /// What this subscription costs per month, in cents (may have decimals).
     var monthlyCents: Double {

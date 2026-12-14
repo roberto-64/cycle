@@ -125,6 +125,7 @@ struct RootView: View {
             hasher.combine(sub.isTrial)
             hasher.combine(sub.trialEndDate)
             hasher.combine(sub.endedAt)
+            hasher.combine(sub.paymentLimit)
             // Confirming today's payment removes today's "si rinnova oggi" reminder.
             hasher.combine(sub.payments.filter { $0.isPaid }.count)
         }

@@ -42,6 +42,9 @@ struct SubscriptionFormView: View {
     @State private var reminderEnabled = true
     @State private var reminderDays = 1
     @State private var notes = ""
+    /// "Quanto dura?": false = Si rinnova sempre, true = Per un periodo (a fixed number of payments).
+    @State private var limited = false
+    @State private var paymentCount = 1
     @State private var confirmDelete = false
 
     @State private var showMore = false
@@ -101,6 +104,7 @@ struct SubscriptionFormView: View {
                         categorySection
                         cycleSection
                         whenSection
+                        durationSection
                         moreSection
                         if isEditing {
                             deleteRow
@@ -175,7 +179,7 @@ struct SubscriptionFormView: View {
             ink: category?.tintInk ?? CategoryPalette.ink(-1),
             amountText: Money.string(Double(amountCents ?? 0)),
             hasAmount: amountCents != nil,
-            nextText: RenewalText.string(days: sample.daysUntilRenewal()),
+            nextText: limitedEndDay.map { EndText.string($0) } ?? RenewalText.string(days: sample.daysUntilRenewal()),
             tileScale: tileBump ? 1.22 : 1,
             amountScale: amountBump ? 1.2 : 1)
             .padding(.top, Space.s1)
@@ -371,6 +375,55 @@ struct SubscriptionFormView: View {
             }
         }
         .animation(Motion.spring, value: whenChoice)
+        .padding(.top, Space.s3)
+    }
+
+    // MARK: Quanto dura? (renews for ever, or a fixed number of payments)
+
+    /// A throwaway copy with the form's cycle, date and number of payments, to work out the dates shown.
+    private var durationSample: Subscription {
+        let sample = Subscription(name: "", amountCents: 0,
+                                  cycleEvery: cycle.every, cycleUnit: cycle.unit, firstPaymentDate: firstDate)
+        sample.paymentLimit = paymentCount
+        return sample
+    }
+
+    /// The last day the last payment covers, when "Per un periodo" is chosen.
+    private var limitedEndDay: Date? {
+        limited ? durationSample.plannedEndDay : nil
+    }
+
+    /// "Ultimo pagamento il 14 dic · finisce il 13 gen"
+    private var durationCaption: String {
+        let sample = durationSample
+        let last = sample.renewalDate(max(1, paymentCount) - 1)
+        let lastText = last.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        guard let end = sample.plannedEndDay else { return "Ultimo pagamento il \(lastText)" }
+        let endText = end.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        return "Ultimo pagamento il \(lastText) · finisce il \(endText)"
+    }
+
+    private var durationSection: some View {
+        VStack(alignment: .leading, spacing: Space.s1) {
+            sectionLabel("Quanto dura?")
+            HStack(spacing: Space.s1) {
+                PillButton(title: "Si rinnova sempre", selected: !limited) { limited = false }
+                PillButton(title: "Per un periodo", selected: limited) { limited = true }
+            }
+            if limited {
+                Stepper(value: $paymentCount, in: 1...99) {
+                    Text(paymentCount == 1 ? "1 pagamento" : "\(paymentCount) pagamenti")
+                        .font(AppFont.sans(15))
+                        .foregroundStyle(Theme.ink)
+                        .monospacedDigit()
+                }
+                Text(durationCaption)
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+                    .monospacedDigit()
+            }
+        }
+        .animation(Motion.spring, value: limited)
         .padding(.top, Space.s3)
     }
 
@@ -571,6 +624,10 @@ struct SubscriptionFormView: View {
             reminderEnabled = existing.reminderEnabled
             reminderDays = existing.reminderDaysBefore
             notes = existing.notes
+            if let limit = existing.paymentLimit {
+                limited = true
+                paymentCount = max(1, limit)
+            }
             if existing.cycleEvery == 1 && existing.cycleUnit == .month {
                 choice = .monthly
             } else if existing.cycleEvery == 1 && existing.cycleUnit == .year {
@@ -622,6 +679,7 @@ struct SubscriptionFormView: View {
         target.reminderEnabled = reminderEnabled
         target.reminderDaysBefore = reminderDays
         target.notes = notes
+        target.paymentLimit = limited ? max(1, paymentCount) : nil
         try? modelContext.save()
         // A changed date, cycle or price changes what is "da confermare"; a new subscription due today shows up now.
         PaymentService.sync(modelContext)

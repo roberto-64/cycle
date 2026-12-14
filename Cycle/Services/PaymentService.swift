@@ -46,7 +46,7 @@ enum PaymentService {
             var scheduleDays = Set<Date>()
             var n = 0
             var date = sub.firstPaymentDate
-            while date < tomorrow && n < 5000 {
+            while date < tomorrow && n < 5000 && sub.isWithinLimit(n) {
                 if let lastDay, calendar.startOfDay(for: date) > lastDay { break }
                 scheduleDays.insert(calendar.startOfDay(for: date))
                 n += 1

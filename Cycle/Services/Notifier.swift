@@ -140,7 +140,7 @@ enum Notifier {
                 var found = 0
                 var n = 0
                 var previousWasTrial = false
-                while found < chargesPerSubscription && n < 5000 {
+                while found < chargesPerSubscription && n < 5000 && sub.isWithinLimit(n) {
                     let date = sub.renewalDate(n, calendar: calendar)
                     n += 1
                     if sub.isInTrial(on: date, calendar: calendar) {

@@ -62,6 +62,8 @@ extension Subscription {
             n += 1
             date = renewalDate(n, calendar: calendar)
         }
+        // Its fixed number of payments is used up: nothing more is coming.
+        if !isWithinLimit(n) { return .distantFuture }
         return date
     }
 
@@ -86,6 +88,21 @@ extension Subscription {
         let total = next.timeIntervalSince(previous)
         guard total > 0 else { return 0 }
         return min(1, max(0, start.timeIntervalSince(previous) / total))
+    }
+}
+
+/// "finisce il 13 gen", "finisce oggi", "finisce domani" (a subscription paid only a fixed number of times).
+enum EndText {
+    static func string(_ end: Date, today: Date = Date.now, calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: today),
+                                           to: calendar.startOfDay(for: end)).day ?? 0
+        switch days {
+        case 0: return "finisce oggi"
+        case 1: return "finisce domani"
+        default:
+            let day = end.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+            return "finisce il \(day)"
+        }
     }
 }
 
