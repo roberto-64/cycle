@@ -2,7 +2,7 @@
 
 Read this file first, then read `DESIGN.md` in full before touching any UI. **`DESIGN.md` holds every design detail; this file holds the project, the decisions and the status.** If the two ever seem to disagree on a design point, `DESIGN.md` wins: fix this file.
 
-Snapshot of 15 Dec 2026, build 19 (rewritten that day: the 11 Nov snapshot was out of date).
+Snapshot of 15 Dec 2026, build 20 (rewritten that day: the 11 Nov snapshot was out of date).
 
 ---
 
@@ -72,7 +72,7 @@ Cycle/
 
 ---
 
-## 4. Status (build 19, 15 Dec 2026)
+## 4. Status (build 20, 15 Dec 2026)
 
 Built and working on the phone:
 - **Home:** greeting, big monthly total, category bar with legend, "next 7 days" strip, list with progress rings, swipe to Interrompi/Elimina, Interrotti list with Riattiva.
@@ -89,7 +89,7 @@ Built and working on the phone:
 
 ## 5. Next steps
 
-Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Statistiche text sizes on the allowed list, Impostazioni with 32 corners, swipe buttons "Stop"/8 apart/icon until the word fits, every button squashes when pressed, the swipe keeps the finger's speed, the unused "Arriva presto" code removed.
+Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Statistiche text sizes on the allowed list, Impostazioni with 32 corners, swipe buttons "Stop"/8 apart/icon until the word fits, every button squashes when pressed, the swipe keeps the finger's speed, the unused "Arriva presto" code removed. Build 20 made Impostazioni open at about 94% of the screen, so Home behind it no longer shrinks into a small-cornered card next to the sheet's 32 corners (checked on the phone).
 
 **To check on the phone after build 19:** grab a row again while it is still bouncing after a swipe; the code suggests it may jump to its resting place before following the finger. If it does, fix it in the next build.
 
@@ -119,7 +119,7 @@ Nothing else is scheduled: the user picks from Not built yet.
 - **Verify facts; flag uncertainty.** Say plainly what is checked and what is a guess.
 - **Do not start extra features.** List ideas as "later".
 - **Code style:** small SwiftUI views; use tokens, never literals; sizes only from the allowed lists; spacing on the 8-pt scale; avoid force-unwraps and long expressions (the compiler cannot be run here).
-- Keep `CHANGELOG.md` up to date with every build.
+- **Before every push, big or small, update all four notes files:** `DESIGN.md` (any design change), `HANDOFF.md` (status and next steps), `CHANGELOG.md` (an entry naming the build it goes into, never "local, not yet compiled") and `README.md` (status line). Decided with the user on 15 Dec 2026, after the notes had drifted.
 
 ---
 
