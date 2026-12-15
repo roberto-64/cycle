@@ -73,6 +73,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+                // Stops just short of full height (like the add sheet's 88%): at full height the iPhone shrinks
+                // Home behind it into a card with small corners, which clashed with these 32 ones (build 20).
+                .presentationDetents([.fraction(0.94)])
                 .presentationCornerRadius(32)
         }
         .sheet(item: $editing) { item in
