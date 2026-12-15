@@ -73,6 +73,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+                .presentationCornerRadius(32)
         }
         .sheet(item: $editing) { item in
             SubscriptionFormView(subscription: item)
@@ -334,7 +335,7 @@ struct HomeView: View {
                 SwipeToDelete(
                     isOpen: openRow == pair.element.persistentModelID,
                     onOpenChange: { open in openRow = open ? pair.element.persistentModelID : nil },
-                    secondary: SwipeAction(title: "Interrompi", symbol: "stop.circle", tint: Theme.ink,
+                    secondary: SwipeAction(title: "Stop", symbol: "stop.circle", tint: Theme.ink,
                                            perform: { askStop(pair.element) }),
                     onDelete: { askDelete(pair.element) },
                     onTap: {

@@ -77,7 +77,7 @@ struct WipeAlarmView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .padding(.top, Space.s1)
     }
 }

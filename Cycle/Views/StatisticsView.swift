@@ -79,7 +79,7 @@ struct StatisticsView: View {
     private func periodButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(AppFont.sans(14, .semibold))
+                .font(AppFont.sans(15, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(selected ? Theme.btnFg : Theme.ink)
                 .lineLimit(1)
@@ -151,13 +151,13 @@ struct StatisticsView: View {
                 .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
             Text(value)
-                .serif(26)
+                .serif(28)
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(caption)
-                .font(AppFont.sans(12))
+                .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
                 .lineLimit(2)
         }
@@ -286,7 +286,7 @@ struct StatisticsView: View {
         VStack(alignment: .leading, spacing: 0) {
             Hairline()
             Text(text)
-                .font(AppFont.sans(14))
+                .font(AppFont.sans(15))
                 .foregroundStyle(Theme.mut)
                 .padding(.vertical, Space.s2)
         }
@@ -315,7 +315,7 @@ struct StatisticsView: View {
                         .frame(width: 36, height: 36)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.name)
-                                .font(AppFont.sans(16, .semibold))
+                                .font(AppFont.sans(15, .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                             Text("\(percent)% · \(StatsFormat.payments(row.count))")
@@ -325,7 +325,7 @@ struct StatisticsView: View {
                         }
                         Spacer(minLength: Space.s1)
                         Text(Money.string(Double(row.cents)))
-                            .font(AppFont.sans(16, .semibold))
+                            .font(AppFont.sans(17, .semibold))
                             .monospacedDigit()
                             .foregroundStyle(Theme.ink)
                         Image(systemName: "chevron.down")
@@ -347,12 +347,12 @@ struct StatisticsView: View {
                     ForEach(row.lines) { line in
                         HStack {
                             Text(line.name)
-                                .font(AppFont.sans(14))
+                                .font(AppFont.sans(15))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                             Spacer(minLength: Space.s1)
                             Text(Money.string(Double(line.cents)))
-                                .font(AppFont.sans(14))
+                                .font(AppFont.sans(15))
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.mut)
                         }
@@ -381,7 +381,7 @@ struct StatisticsView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(line.name)
-                                        .font(AppFont.sans(16, .semibold))
+                                        .font(AppFont.sans(15, .semibold))
                                         .foregroundStyle(Theme.ink)
                                         .lineLimit(1)
                                     Text("\(Money.string(line.monthlyCents))/mese · \(Money.string(line.dailyCents))/giorno")
@@ -392,7 +392,7 @@ struct StatisticsView: View {
                                 }
                                 Spacer(minLength: Space.s1)
                                 Text(Money.string(line.yearlyCents))
-                                    .font(AppFont.sans(16, .semibold))
+                                    .font(AppFont.sans(17, .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(Theme.ink)
                             }
@@ -423,7 +423,7 @@ struct StatisticsView: View {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(change.name)
-                                    .font(AppFont.sans(16, .semibold))
+                                    .font(AppFont.sans(15, .semibold))
                                     .foregroundStyle(Theme.ink)
                                     .lineLimit(1)
                                 Text("\(Money.number(Double(change.oldCents))) → \(Money.number(Double(change.newCents))) · da \(StatsFormat.shortMonth(change.date))")
@@ -435,7 +435,7 @@ struct StatisticsView: View {
                             Spacer(minLength: Space.s1)
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(StatsFormat.signedMoney(Double(change.newCents - change.oldCents)))
-                                    .font(AppFont.sans(16, .semibold))
+                                    .font(AppFont.sans(17, .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(Theme.ink)
                                 Text(StatsFormat.signedPercent(change.percent))
@@ -481,18 +481,18 @@ struct StatisticsView: View {
     private func briefCard(_ label: String, _ value: String, _ caption: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(AppFont.sans(12))
+                .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .serif(20)
+                .serif(22)
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(caption)
-                .font(AppFont.sans(12))
+                .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
                 .lineLimit(2)
         }

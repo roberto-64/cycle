@@ -37,10 +37,10 @@ struct SwipeToDelete<Content: View>: View {
     @State private var lastDragEnd: Date = .distantPast
 
     /// How far the row slides, and the clear space between the sliding row and the panel.
-    /// One button: 8 + 72. Two buttons: 8 + 76 + 6 + 76.
-    private var reveal: CGFloat { secondary == nil ? 88 : 166 }
+    /// One button: 8 + 80. Two buttons: 8 + 76 + 8 + 76.
+    private var reveal: CGFloat { secondary == nil ? 88 : 168 }
     private let gap: CGFloat = 8
-    private let buttonGap: CGFloat = 6
+    private let buttonGap: CGFloat = 8
 
     /// Resistance when pulling past the end of the panel.
     private func rubber(_ x: CGFloat) -> CGFloat {
@@ -94,7 +94,12 @@ struct SwipeToDelete<Content: View>: View {
                         // Where the row would land if it kept moving for a moment: a flick counts.
                         let projected = raw + vx * 0.2
                         let willOpen = projected < -reveal * 0.5
-                        withAnimation(Motion.snap) {
+                        // The settle starts at the finger's speed (build 19): speed divided by the distance
+                        // still to travel, which is how a spring's starting speed is measured.
+                        let from = position(raw)
+                        let distance = (willOpen ? -reveal : 0) - from
+                        let velocity = abs(distance) > 1 ? Double(vx / distance) : 0
+                        withAnimation(Motion.snap(velocity: velocity)) {
                             onOpenChange(willOpen)
                             drag = 0
                         }
@@ -152,23 +157,31 @@ struct SwipeToDelete<Content: View>: View {
             ZStack {
                 RoundedRectangle(cornerRadius: Radius.square, style: .continuous)
                     .fill(Theme.tag)
-                VStack(spacing: Space.s0) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 20, weight: .regular))
-                    Text(title)
-                        .font(AppFont.sans(13, .semibold))
-                        .lineLimit(1)
+                // Nothing is ever cut by the button's edge while dragging (build 19): a sliver of a button shows
+                // nothing, a narrow one only the icon, and the word appears once it fits whole.
+                if width >= 30 {
+                    ViewThatFits(in: .horizontal) {
+                        VStack(spacing: Space.s0) {
+                            Image(systemName: symbol)
+                                .font(.system(size: 20, weight: .regular))
+                            Text(title)
+                                .font(AppFont.sans(13, .semibold))
+                                .lineLimit(1)
+                        }
+                        Image(systemName: symbol)
+                            .font(.system(size: 20, weight: .regular))
+                    }
+                    .padding(.horizontal, 6)
+                    .foregroundStyle(tint)
+                    .scaleEffect(popped ? 1 : 0.7)
+                    .animation(Motion.bounce, value: popped)
                 }
-                .fixedSize()
-                .foregroundStyle(tint)
-                .scaleEffect(popped ? 1 : 0.7)
-                .animation(Motion.bounce, value: popped)
             }
             .frame(width: width)
             .frame(maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.94))
     }
 }
 

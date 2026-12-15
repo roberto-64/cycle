@@ -448,7 +448,7 @@ struct SubscriptionFormView: View {
                 .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle(scale: 0.98))
 
             if showMore {
                 VStack(alignment: .leading, spacing: 0) {
@@ -537,7 +537,7 @@ struct SubscriptionFormView: View {
             .padding(.vertical, Space.s2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.98))
         .overlay(alignment: .top) { Hairline() }
     }
 

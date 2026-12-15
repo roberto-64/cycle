@@ -324,7 +324,7 @@ struct SettingsView: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.98))
     }
 
     private func exportDiagnostics() {
@@ -394,7 +394,7 @@ struct SettingsView: View {
                 .frame(height: 40)
                 .background(selected ? accent.color : Theme.tag, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 
     private func swatch(_ preset: AccentPreset) -> some View {
@@ -413,7 +413,7 @@ struct SettingsView: View {
                         .opacity(selected ? 1 : 0)
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.85))
         .accessibilityLabel(preset.name)
     }
 }

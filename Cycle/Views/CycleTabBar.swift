@@ -150,39 +150,3 @@ struct TabPlusButton: View {
         }
     }
 }
-
-/// Placeholder for the screens not built yet.
-struct ComingSoonView: View {
-    let tab: AppTab
-
-    private var line: String {
-        switch tab {
-        case .calendar: return "Qui vedrai i rinnovi giorno per giorno."
-        case .stats: return "Qui vedrai dove vanno i tuoi soldi."
-        case .payments: return "Qui vedrai lo storico dei pagamenti."
-        case .home: return ""
-        }
-    }
-
-    var body: some View {
-        ZStack {
-            Theme.bg.ignoresSafeArea()
-            VStack(spacing: Space.s2) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 44, weight: .regular))
-                    .foregroundStyle(Theme.mut)
-                Text(tab.title)
-                    .serif(22)
-                    .foregroundStyle(Theme.ink)
-                Text(line)
-                    .font(AppFont.sans(15))
-                    .foregroundStyle(Theme.mut)
-                    .multilineTextAlignment(.center)
-                Text("Arriva presto.")
-                    .font(AppFont.sans(13))
-                    .foregroundStyle(Theme.mut)
-            }
-            .padding(.horizontal, Space.s3)
-        }
-    }
-}

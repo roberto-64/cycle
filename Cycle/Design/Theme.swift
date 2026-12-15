@@ -152,6 +152,18 @@ enum Motion {
         reduced ? nil : .spring(response: 0.7, dampingFraction: 1)
     }
 
+    /// `snap`, but starting at the finger's speed: after a flick the row keeps moving instead of restarting from
+    /// standstill. `velocity` is the finger's speed divided by the distance left to travel (see SwipeToDelete).
+    /// Same spring as `snap` (response 0.36, damping 0.6), written as stiffness and damping.
+    static func snap(velocity: Double) -> Animation? {
+        guard !reduced else { return nil }
+        let response = 0.36, damping = 0.6
+        let stiffness = pow(2 * Double.pi / response, 2)
+        let friction = 4 * Double.pi * damping / response
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: friction,
+                                    initialVelocity: min(20, max(-20, velocity)))
+    }
+
     /// Pressing and releasing a button: squashes fast, springs back with a wobble.
     static var press: Animation? {
         reduced ? nil : .spring(response: 0.4, dampingFraction: 0.5)
@@ -359,7 +371,9 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.btnFg)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(accent.color, in: RoundedRectangle(cornerRadius: Radius.pill, style: .continuous))
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            // Squashes and springs back like every other button (build 19; it used to only dim).
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -382,7 +396,7 @@ struct ChipButton: View {
                 .frame(height: 40)
                 .background(selected ? accent.color : Theme.tag, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 }
 
