@@ -70,6 +70,7 @@ struct StatisticsView: View {
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
             }
+            .tabBarSpace()
         }
         .onAppear { barsShown = true }
     }

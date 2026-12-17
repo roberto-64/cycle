@@ -147,6 +147,7 @@ No other radii. Tiny decorations are outside this rule: the confetti pieces (3) 
 - The centre **+** is a round accent button (56, circle), slightly larger than the tab icons, opens **Nuovo abbonamento** as a sheet. It is the most animated thing in the app (12 Nov 2026): it pops in with a bounce, hops by itself every ~6 s to say "tap me", and when pressed it shrinks to 80% and spins **135°** while held, then swings back with a wobble. Keep the 135° spin: 45° would end in the same × shape but lose the spin (confirmed 15 Dec 2026).
 - Tabs: icon 22 over a label (11). The chosen tab turns accent, its icon fills in, grows a little and bounces.
 - Active tab: accent icon + accent label. Inactive: `mut`.
+- **Room at the bottom (build 22):** the bar is 64 high and floats over the screens. Every scrolling screen leaves those 64 free and then its own 48 of padding, so the last row always scrolls fully clear of the bar with a cushion below it.
 - **Impostazioni** is reached from the round gear button (`gearshape`, 44 circle, `tag` fill, icon in `ink`) at the top right of Home (icon only, no name). There is no profile button (confirmed 15 Dec 2026).
 
 ---

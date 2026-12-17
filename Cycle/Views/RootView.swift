@@ -28,9 +28,13 @@ struct RootView: View {
             Theme.bg.ignoresSafeArea()
             screens
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The tab bar floats over the screens; each screen leaves room for it with `tabBarSpace()`. (Build 22: it
+        // used to be a safe-area inset here, but Home and Statistiche sit inside a NavigationStack since build 21,
+        // which ignored that inset, so their lists ran under the bar with no room at the bottom.)
+        .overlay(alignment: .bottom) {
             CycleTabBar(selection: $tab, badges: [.payments: pendingCount], onAdd: openNew)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showNew) {
             SubscriptionFormView()
         }

@@ -28,6 +28,9 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// Bottom bar: Home, Calendario, the big round +, Statistiche, Pagamenti.
 /// Thin line on top, `bg` fill, flat. The active tab is accent, the others `mut`.
 struct CycleTabBar: View {
+    /// The bar's height above the home indicator.
+    static let height: CGFloat = 64
+
     @Binding var selection: AppTab
     /// A small number on a tab (Pagamenti: how many payments wait for confirmation).
     var badges: [AppTab: Int] = [:]
@@ -43,7 +46,7 @@ struct CycleTabBar: View {
             tabButton(.payments)
         }
         .padding(.horizontal, Space.s1)
-        .frame(height: 64)
+        .frame(height: CycleTabBar.height)
         .frame(maxWidth: .infinity)
         .background(Theme.bg.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
@@ -147,6 +150,16 @@ struct TabPlusButton: View {
             try? await Task.sleep(nanoseconds: 220_000_000)
             withAnimation(Motion.press) { hop = false }
             try? await Task.sleep(nanoseconds: 6_000_000_000)
+        }
+    }
+}
+
+extension View {
+    /// Leaves room at the bottom of a scrolling screen for the tab bar that floats over it (see `RootView`), so the
+    /// last row can scroll clear of the bar, with the screen's own bottom padding as a cushion below it.
+    func tabBarSpace() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: CycleTabBar.height)
         }
     }
 }

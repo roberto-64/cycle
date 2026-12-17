@@ -107,6 +107,7 @@ struct PaymentsView: View {
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
             }
+            .tabBarSpace()
         }
         .sheet(item: $amountFor) { payment in
             PaymentAmountSheet(payment: payment) {

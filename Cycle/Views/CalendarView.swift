@@ -155,6 +155,7 @@ struct CalendarView: View {
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
             }
+            .tabBarSpace()
         }
         .sheet(item: $editing) { item in
             SubscriptionFormView(subscription: item)

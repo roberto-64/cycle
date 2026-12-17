@@ -39,6 +39,7 @@ struct YearReviewView: View {
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
             }
+            .tabBarSpace()
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

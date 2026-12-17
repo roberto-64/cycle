@@ -78,6 +78,7 @@ struct HomeView: View {
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
             }
+            .tabBarSpace()
             // "Interrompere?" (a second dialog, on the scroll view so the two never compete).
             .confirmationDialog("Interrompere «\(dialogName)»?",
                                 isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
