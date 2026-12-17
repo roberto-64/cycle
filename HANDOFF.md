@@ -102,6 +102,8 @@ Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Stat
 
 **Build 21 (17 Dec 2026)** added the detail page, pause with restart-from-that-day, "Quanto hai pagato?", trials that just end with the Prove in corso box, "Il tuo 2026", and removed the payment method. It was designed with a preview and approved feature by feature, then written in one go; the user is testing it on the phone. **Fix whatever they find first.** Things worth trying: open, edit and delete from the detail page; pause by hand and until a date, then Riprendi (today should become a payment); tap a payment and change its amount with and without "Aggiorna anche il prezzo"; a new trial with Finisce (should end in Interrotti as "Prova finita"); "Il tuo 2026" in Statistiche.
 
+**To do in build 22 (asked 17 Dec 2026):** a way to open "Il tuo <anno>" outside December and January. Today the button only shows in those two months. Where it goes is not decided yet: show options in a preview first.
+
 Nothing else is scheduled: the user picks from Not built yet.
 
 **Previews:** the user likes previews as one dark page with a tab per screen, "Now" next to "Proposed", playable, and a line saying what changes.
