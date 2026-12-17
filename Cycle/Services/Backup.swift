@@ -44,6 +44,11 @@ struct SubscriptionDTO: Codable {
     var endedAt: Date?
     /// How many payments it has when paid only a fixed number of times, or nil. Missing in older backups (nil).
     var paymentLimit: Int?
+    /// Build 21 (missing in older backups, decode as nil): the day a dated pause ends, the day it was last
+    /// restarted, and whether a free trial simply ends.
+    var pauseUntil: Date? = nil
+    var restartedAt: Date? = nil
+    var trialEndsAtEnd: Bool? = nil
     /// Position in `BackupFile.categories`, or nil when the subscription had no category.
     var categoryIndex: Int?
     var payments: [PaymentDTO]
@@ -101,7 +106,8 @@ enum BackupService {
                 paymentMethod: s.paymentMethod, reminderEnabled: s.reminderEnabled,
                 reminderDaysBefore: s.reminderDaysBefore, notes: s.notes, isPaused: s.isPaused,
                 isTrial: s.isTrial, trialEndDate: s.trialEndDate, createdAt: s.createdAt,
-                endedAt: s.endedAt, paymentLimit: s.paymentLimit, categoryIndex: index, payments: payments))
+                endedAt: s.endedAt, paymentLimit: s.paymentLimit, pauseUntil: s.pauseUntil,
+                restartedAt: s.restartedAt, trialEndsAtEnd: s.trialEndsAtEnd, categoryIndex: index, payments: payments))
         }
 
         let file = BackupFile(version: 1, exportedAt: Date(), categories: categoryDTOs, subscriptions: subscriptionDTOs)
@@ -151,6 +157,9 @@ enum BackupService {
             s.createdAt = d.createdAt
             s.endedAt = d.endedAt
             s.paymentLimit = d.paymentLimit
+            s.pauseUntil = d.pauseUntil
+            s.restartedAt = d.restartedAt
+            s.trialEndsAtEnd = d.trialEndsAtEnd ?? false
             context.insert(s)
             if let i = d.categoryIndex, categories.indices.contains(i) {
                 s.category = categories[i]

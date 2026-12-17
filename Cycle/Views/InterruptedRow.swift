@@ -6,24 +6,13 @@ struct InterruptedRow: View {
     let subscription: Subscription
 
     private var endedText: String {
-        // Stopped by hand: "Interrotto il …"; its fixed number of payments ran out: "Terminato il …".
-        let word = subscription.endedAt == nil ? "Terminato" : "Interrotto"
+        // Stopped by hand: "Interrotto il …"; a free trial that just ended: "Prova finita il …"; its fixed number of
+        // payments ran out: "Terminato il …".
+        let word = subscription.endedAt != nil ? "Interrotto"
+            : (subscription.isTrialFinished ? "Prova finita" : "Terminato")
         guard let end = subscription.stoppedDay else { return word }
         let day = end.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
         return "\(word) il \(day)"
-    }
-
-    /// "al mese", "all’anno", "ogni 3 mesi"...
-    private var perText: String {
-        if subscription.cycleEvery == 1 {
-            switch subscription.cycleUnit {
-            case .day: return "al giorno"
-            case .week: return "a settimana"
-            case .month: return "al mese"
-            case .year: return "all’anno"
-            }
-        }
-        return "ogni \(subscription.cycleEvery) \(subscription.cycleUnit.label(count: subscription.cycleEvery))"
     }
 
     var body: some View {
@@ -55,7 +44,7 @@ struct InterruptedRow: View {
                     .foregroundStyle(Theme.mut)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(perText)
+                Text(subscription.perText)
                     .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
             }

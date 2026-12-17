@@ -28,6 +28,32 @@ extension Subscription {
         return "Ogni \(cycleEvery) \(cycleUnit.label(count: cycleEvery))"
     }
 
+    /// "al mese", "all’anno", "ogni 3 mesi"... (next to an amount).
+    var perText: String {
+        if cycleEvery == 1 {
+            switch cycleUnit {
+            case .day: return "al giorno"
+            case .week: return "a settimana"
+            case .month: return "al mese"
+            case .year: return "all’anno"
+            }
+        }
+        return "ogni \(cycleEvery) \(cycleUnit.label(count: cycleEvery))"
+    }
+
+    /// "Ogni mese", "Ogni anno", "Ogni 3 mesi" (the Ciclo line on the detail page).
+    var cycleText: String {
+        if cycleEvery == 1 {
+            switch cycleUnit {
+            case .day: return "Ogni giorno"
+            case .week: return "Ogni settimana"
+            case .month: return "Ogni mese"
+            case .year: return "Ogni anno"
+            }
+        }
+        return "Ogni \(cycleEvery) \(cycleUnit.label(count: cycleEvery))"
+    }
+
     /// True while a free trial is still running (it costs nothing until it ends).
     var isInTrialNow: Bool {
         guard isTrial, let end = trialEndDate else { return false }
@@ -62,8 +88,8 @@ extension Subscription {
             n += 1
             date = renewalDate(n, calendar: calendar)
         }
-        // Its fixed number of payments is used up: nothing more is coming.
-        if !isWithinLimit(n) { return .distantFuture }
+        // Its fixed number of payments is used up, or it ends with its trial: nothing more is coming.
+        if !isWithinLimit(n) || isAfterEnd(date, calendar: calendar) { return .distantFuture }
         return date
     }
 

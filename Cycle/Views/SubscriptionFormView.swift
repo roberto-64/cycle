@@ -36,8 +36,10 @@ struct SubscriptionFormView: View {
     @State private var firstDate = Date.now
     @State private var whenChoice: WhenChoice = .today
     @State private var category: Category?
-    @State private var paymentMethod = ""
     @State private var isTrial = false
+    /// "Alla fine della prova": true = Finisce (renewal turned off; the default for a new trial), false = Diventa un
+    /// abbonamento.
+    @State private var trialEndsAtEnd = true
     @State private var trialEnd = Date.now
     @State private var reminderEnabled = true
     @State private var reminderDays = 1
@@ -55,8 +57,12 @@ struct SubscriptionFormView: View {
     @State private var amountBump = false
     @State private var saved = false
 
-    init(subscription: Subscription? = nil) {
+    /// False when opened from the detail page, which has its own "Elimina abbonamento" (build 21).
+    private let allowsDelete: Bool
+
+    init(subscription: Subscription? = nil, allowsDelete: Bool = true) {
         self.subscription = subscription
+        self.allowsDelete = allowsDelete
     }
 
     private var isEditing: Bool {
@@ -106,7 +112,7 @@ struct SubscriptionFormView: View {
                         whenSection
                         durationSection
                         moreSection
-                        if isEditing {
+                        if isEditing && allowsDelete {
                             deleteRow
                         }
                     }
@@ -452,11 +458,6 @@ struct SubscriptionFormView: View {
 
             if showMore {
                 VStack(alignment: .leading, spacing: 0) {
-                    detailField("Metodo di pagamento") {
-                        TextField("Es. Carta, PayPal", text: $paymentMethod)
-                            .font(AppFont.sans(15))
-                            .foregroundStyle(Theme.ink)
-                    }
                     detailField("Prova gratuita") {
                         Toggle("È una prova gratuita", isOn: $isTrial)
                             .toggleStyle(BounceToggleStyle())
@@ -470,6 +471,14 @@ struct SubscriptionFormView: View {
                                 Spacer()
                                 DatePicker("", selection: $trialEnd, displayedComponents: .date)
                                     .labelsHidden()
+                            }
+                            Text("Alla fine della prova")
+                                .font(AppFont.sans(13))
+                                .foregroundStyle(Theme.mut)
+                                .padding(.top, Space.s1)
+                            HStack(spacing: Space.s1) {
+                                PillButton(title: "Finisce", selected: trialEndsAtEnd) { trialEndsAtEnd = true }
+                                PillButton(title: "Diventa un abbonamento", selected: !trialEndsAtEnd) { trialEndsAtEnd = false }
                             }
                         }
                     }
@@ -616,8 +625,8 @@ struct SubscriptionFormView: View {
             amountText = Money.editText(cents: existing.amountCents)
             firstDate = existing.firstPaymentDate
             category = existing.category
-            paymentMethod = existing.paymentMethod
             isTrial = existing.isTrial
+            trialEndsAtEnd = existing.isTrial ? existing.trialEndsAtEnd : true
             if let end = existing.trialEndDate {
                 trialEnd = end
             }
@@ -646,7 +655,7 @@ struct SubscriptionFormView: View {
                 whenChoice = .custom
             }
             // Open the details by default when something is filled in there.
-            showMore = !paymentMethod.isEmpty || isTrial || !notes.isEmpty
+            showMore = isTrial || !notes.isEmpty
         }
         if category == nil {
             category = categories.first(where: { $0.isFallback })
@@ -673,9 +682,9 @@ struct SubscriptionFormView: View {
         // phone is in another time zone, and every renewal would move with it.
         target.firstPaymentDate = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: firstDate) ?? firstDate
         target.category = category ?? categories.first(where: { $0.isFallback })
-        target.paymentMethod = paymentMethod.trimmingCharacters(in: .whitespaces)
         target.isTrial = isTrial
         target.trialEndDate = isTrial ? trialEnd : nil
+        target.trialEndsAtEnd = isTrial && trialEndsAtEnd
         target.reminderEnabled = reminderEnabled
         target.reminderDaysBefore = reminderDays
         target.notes = notes

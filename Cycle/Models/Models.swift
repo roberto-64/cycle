@@ -69,6 +69,7 @@ final class Subscription {
     var cycleUnit: CycleUnit = CycleUnit.month
     /// Date of the first charge. Later renewals are counted from it.
     var firstPaymentDate: Date = Date.now
+    /// No longer shown or asked for (build 21: it is not tracked). Kept so older data and backups still load.
     var paymentMethod: String = ""
     var reminderEnabled: Bool = true
     var reminderDaysBefore: Int = 1
@@ -84,6 +85,15 @@ final class Subscription {
     /// first one included. nil = it renews for ever. After the last paid period it moves to Interrotti by itself
     /// ("Terminato il …"), and it never counts in the "al mese" / "all'anno" totals.
     var paymentLimit: Int?
+    /// While paused (`isPaused`): the day it resumes by itself, or nil = until "Riprendi" is tapped (build 21).
+    var pauseUntil: Date?
+    /// The day it was last restarted (Riprendi, Riattiva, or a pause that ended by itself). Waiting payments from
+    /// before that day are left alone, although the renewal calendar now starts on that day (build 21).
+    var restartedAt: Date?
+    /// Free trial, "Alla fine della prova": true = it simply ends with the trial (renewal turned off), moving to
+    /// Interrotti as "Prova finita"; false = it becomes a subscription. New trials start as true (build 21);
+    /// older ones were made before the choice existed and keep false.
+    var trialEndsAtEnd: Bool = false
 
     var category: Category?
 
@@ -106,8 +116,12 @@ final class Subscription {
 
     // MARK: Derived values
 
-    /// True when it has a fixed number of payments (see `paymentLimit`).
-    var hasPlannedEnd: Bool { paymentLimit != nil }
+    /// A free trial that simply ends with the trial (see `trialEndsAtEnd`).
+    var trialJustEnds: Bool { isTrial && trialEndsAtEnd && trialEndDate != nil }
+
+    /// True when it has a known end: a fixed number of payments (see `paymentLimit`) or a trial that just ends.
+    /// Such a subscription is never an ongoing cost.
+    var hasPlannedEnd: Bool { paymentLimit != nil || trialJustEnds }
 
     /// False for renewal number `n` (0 = the first payment) once the fixed number of payments is used up.
     func isWithinLimit(_ n: Int) -> Bool {
@@ -117,11 +131,46 @@ final class Subscription {
 
     /// With a fixed number of payments: the last day the last payment covers (the day before the renewal that
     /// will not happen). For 1 monthly payment on 14 Dec: 13 Jan.
+    /// A trial that just ends: the trial's last day.
     var plannedEndDay: Date? {
-        guard let limit = paymentLimit else { return nil }
         let calendar = Calendar.current
-        let next = calendar.startOfDay(for: renewalDate(max(1, limit), calendar: calendar))
-        return calendar.date(byAdding: .day, value: -1, to: next) ?? next
+        var ends: [Date] = []
+        if let limit = paymentLimit {
+            let next = calendar.startOfDay(for: renewalDate(max(1, limit), calendar: calendar))
+            ends.append(calendar.date(byAdding: .day, value: -1, to: next) ?? next)
+        }
+        if trialJustEnds, let end = trialEndDate {
+            ends.append(calendar.startOfDay(for: end))
+        }
+        return ends.min()
+    }
+
+    /// True for a day after its planned end (see `plannedEndDay`): nothing is charged then.
+    func isAfterEnd(_ date: Date, calendar: Calendar = .current) -> Bool {
+        guard let end = plannedEndDay else { return false }
+        return calendar.startOfDay(for: date) > end
+    }
+
+    /// True once its trial has ended and it simply stopped ("Prova finita il …" in Interrotti).
+    var isTrialFinished: Bool { trialJustEnds && isFinished && endedAt == nil }
+
+    /// Starts it again on `day` (Riprendi, Riattiva, or a pause that reached its date): that day is a payment and the
+    /// renewals count from it ("resume on 14 Feb: 14 Feb, 14 Mar…"). Past payments stay as they are (build 21).
+    func restart(on day: Date, calendar: Calendar = .current) {
+        let start = calendar.startOfDay(for: day)
+        firstPaymentDate = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: start) ?? start
+        createdAt = start
+        restartedAt = start
+        isPaused = false
+        pauseUntil = nil
+        endedAt = nil
+        paymentLimit = nil
+        // A trial that is over and is brought back is now a normal subscription.
+        if let end = trialEndDate, calendar.startOfDay(for: end) < start {
+            isTrial = false
+            trialEndDate = nil
+            trialEndsAtEnd = false
+        }
     }
 
     /// True from the day after `plannedEndDay`.

@@ -18,6 +18,10 @@ struct PaymentsView: View {
     /// Payments confirmed since the app started. They stay in "Da confermare", looking confirmed, until the next
     /// start (this screen is built once per run, so the set simply starts empty each time).
     @State private var stay: Set<PersistentIdentifier> = []
+    /// The payment whose "Quanto hai pagato?" sheet is open (a tap on a row, build 21).
+    @State private var amountFor: Payment?
+    /// True when that payment is in "Da confermare" (it stays there once confirmed); false for the history below.
+    @State private var amountKeepsRow = false
 
     private var calendar: Calendar { .current }
     private var today: Date { calendar.startOfDay(for: Date.now) }
@@ -104,6 +108,11 @@ struct PaymentsView: View {
                 .padding(.bottom, Space.s6)
             }
         }
+        .sheet(item: $amountFor) { payment in
+            PaymentAmountSheet(payment: payment) {
+                if amountKeepsRow { stay.insert(payment.persistentModelID) }
+            }
+        }
     }
 
     // MARK: Header
@@ -174,7 +183,7 @@ struct PaymentsView: View {
 
             // Stays (like confirmed rows) until the app restarts, so nothing jumps when you confirm the last one.
             if !pending.isEmpty {
-                Text("Tieni premuta una riga per confermarla")
+                Text("Tieni premuta una riga per confermarla, toccala per cambiare l’importo")
                     .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
                     .padding(.bottom, Space.s1)
@@ -190,7 +199,8 @@ struct PaymentsView: View {
                                    amountCents: pair.element.amountCents,
                                    isPaid: pair.element.isPaid,
                                    onHoldConfirm: { confirm(pair.element) },
-                                   onToggle: { toggle(pair.element) })
+                                   onToggle: { toggle(pair.element) },
+                                   onTap: { openAmount(pair.element, keepsRow: true) })
                         .popIn(delay: 0.15 + 0.06 * Double(min(pair.offset, 8)))
                 }
             }
@@ -228,7 +238,8 @@ struct PaymentsView: View {
                                    amountCents: payment.amountCents,
                                    isPaid: true,
                                    onHoldConfirm: nil,
-                                   onToggle: { toggle(payment) })
+                                   onToggle: { toggle(payment) },
+                                   onTap: { openAmount(payment, keepsRow: false) })
                         .popIn(delay: 0.3)
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 }
@@ -255,6 +266,12 @@ struct PaymentsView: View {
     }
 
     // MARK: Actions
+
+    private func openAmount(_ payment: Payment, keepsRow: Bool) {
+        Haptics.selection()
+        amountKeepsRow = keepsRow
+        amountFor = payment
+    }
 
     /// The hold finished: the payment is confirmed and stays in "Da confermare" (looking confirmed) until the next start.
     private func confirm(_ payment: Payment) {
@@ -307,6 +324,8 @@ private struct PaymentRowView: View {
     let isPaid: Bool?
     let onHoldConfirm: (() -> Void)?
     let onToggle: () -> Void
+    /// A quick tap on the row (not the tick): opens "Quanto hai pagato?" (build 21). Nil for upcoming rows.
+    var onTap: (() -> Void)? = nil
 
     @Environment(\.appAccent) private var accent
     /// How full the row is while being held (0...1).
@@ -346,9 +365,14 @@ private struct PaymentRowView: View {
     @ViewBuilder
     private func holdWrapped<V: View>(_ content: V) -> some View {
         if holdable {
-            content.onLongPressGesture(minimumDuration: holdTime, maximumDistance: 12,
-                                       perform: finishHold,
-                                       onPressingChanged: pressChanged)
+            // A quick tap opens the amount sheet; holding still confirms at the expected price.
+            content
+                .onTapGesture { onTap?() }
+                .onLongPressGesture(minimumDuration: holdTime, maximumDistance: 12,
+                                    perform: finishHold,
+                                    onPressingChanged: pressChanged)
+        } else if let onTap {
+            content.onTapGesture { onTap() }
         } else {
             content
         }
@@ -493,5 +517,130 @@ private struct PaymentRowView: View {
                 elapsed += gap
             }
         }
+    }
+}
+
+/// "Quanto hai pagato?" (build 21): a tap on a payment in Pagamenti. Confirms it with the amount actually paid.
+/// When that differs from the subscription's price, "Aggiorna anche il prezzo dell'abbonamento" (on by default) makes
+/// it the new price from this payment on. Never retroactive: earlier payments keep their amounts, so Prezzi cambiati
+/// and the totals change only from this payment's date.
+private struct PaymentAmountSheet: View {
+    let payment: Payment
+    /// Pagamenti keeps the row in "Da confermare", looking confirmed, until the next start.
+    var onConfirmed: () -> Void
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.appAccent) private var accent
+    @State private var text = ""
+    @State private var updatePrice = true
+    @State private var loaded = false
+    @FocusState private var focused: Bool
+
+    private var cents: Int? {
+        guard let value = Money.parseCents(text), value > 0, value <= Money.maxCents else { return nil }
+        return value
+    }
+
+    /// The subscription's price now, for comparison.
+    private var priceCents: Int { payment.subscription?.amountCents ?? payment.amountCents }
+
+    private var differs: Bool {
+        guard let cents else { return false }
+        return cents != priceCents
+    }
+
+    private var subtitle: String {
+        let day = payment.dueDate.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        return "\(payment.subscription?.name ?? "") · \(day)"
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.bg.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: Space.s2) {
+                VStack(alignment: .leading, spacing: Space.s0) {
+                    Text("Quanto hai pagato?")
+                        .serif(22)
+                        .foregroundStyle(Theme.ink)
+                    Text(subtitle)
+                        .font(AppFont.sans(15))
+                        .foregroundStyle(Theme.mut)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: Space.s1) {
+                    Text("€")
+                        .serif(22)
+                        .foregroundStyle(Theme.mut)
+                    TextField("0,00", text: $text)
+                        .keyboardType(.decimalPad)
+                        .font(AppFont.serif(32))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                        .focused($focused)
+                }
+                .padding(.horizontal, Space.s2)
+                .padding(.vertical, Space.s1)
+                .background(Theme.tag, in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+                .accessibilityLabel("Importo pagato")
+
+                if differs {
+                    Toggle(isOn: $updatePrice) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Aggiorna anche il prezzo dell’abbonamento")
+                                .font(AppFont.sans(15))
+                                .foregroundStyle(Theme.ink)
+                            Text("Da questo pagamento in poi")
+                                .font(AppFont.sans(13))
+                                .foregroundStyle(Theme.mut)
+                        }
+                    }
+                    .toggleStyle(BounceToggleStyle())
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                Spacer(minLength: 0)
+
+                Button("Conferma pagamento") {
+                    save()
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(cents == nil)
+                .opacity(cents == nil ? 0.5 : 1)
+            }
+            .padding(.horizontal, Space.s2)
+            .padding(.top, Space.s4)
+            .padding(.bottom, Space.s2)
+            .animation(Motion.bounce, value: differs)
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+        .presentationBackground(Theme.bg)
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            text = Money.editText(cents: payment.amountCents)
+            focused = true
+        }
+    }
+
+    private func save() {
+        guard let cents else { return }
+        let changePrice = differs && updatePrice
+        payment.amountCents = cents
+        if !payment.isPaid {
+            payment.isPaid = true
+            payment.paidDate = Date.now
+        }
+        if changePrice, let sub = payment.subscription {
+            sub.amountCents = cents
+        }
+        try? modelContext.save()
+        // A new price moves today's waiting payment with it (earlier waiting ones keep theirs).
+        PaymentService.sync(modelContext)
+        onConfirmed()
+        Haptics.success()
+        AppLog.info(changePrice ? "Pagamento confermato con un nuovo prezzo" : "Pagamento confermato con importo scelto")
+        dismiss()
     }
 }

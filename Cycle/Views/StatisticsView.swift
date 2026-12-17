@@ -12,6 +12,7 @@ struct StatisticsView: View {
     @Query(sort: \Payment.dueDate) private var payments: [Payment]
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appAccent) private var accent
 
     @State private var period: StatsPeriod = .quarter
     @State private var year: Int = Calendar.current.component(.year, from: Date.now)
@@ -21,6 +22,8 @@ struct StatisticsView: View {
     @State private var openCategories: Set<String> = []
     /// The bars grow up from the floor once, when the page appears.
     @State private var barsShown = false
+    /// "Il tuo <anno>" is open (build 21).
+    @State private var showYear = false
 
     private let barMaxHeight: CGFloat = 112
     private let pieceGap: CGFloat = 4
@@ -28,12 +31,34 @@ struct StatisticsView: View {
     // MARK: Body
 
     var body: some View {
+        NavigationStack {
+            page
+                // The page draws its own title; this one only names the year page's back button ("‹ Statistiche").
+                .navigationTitle("Statistiche")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $showYear) {
+                    if let year = YearReview.reviewYear() {
+                        YearReviewView(review: YearReview(year: year, payments: payments, subscriptions: subscriptions))
+                    }
+                }
+        }
+        .tint(accent.color)
+    }
+
+    private var page: some View {
         let stats = StatsSnapshot(payments: payments, subscriptions: subscriptions, period: period, year: year)
+        let review = YearReview.reviewYear().map {
+            YearReview(year: $0, payments: payments, subscriptions: subscriptions)
+        }
         return ZStack {
             Theme.bg.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header(stats)
+                    // December and January only, and only once something was paid that year.
+                    if let review, review.count > 0 {
+                        yearButton(review)
+                    }
                     periodButtons(stats)
                     tiles(stats)
                     trendSection(stats)
@@ -63,6 +88,49 @@ struct StatisticsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Space.s2)
         .popIn()
+    }
+
+    /// "Il tuo 2026 ›" with a thin stripe of that year's category colours along the bottom.
+    private func yearButton(_ review: YearReview) -> some View {
+        let total = max(1, review.segments.reduce(0) { $0 + $1.cents })
+        return Button {
+            Haptics.selection()
+            showYear = true
+        } label: {
+            HStack(spacing: Space.s2) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Il tuo \(String(review.year))")
+                        .serif(22)
+                        .foregroundStyle(Theme.ink)
+                    Text("L’anno in abbonamenti")
+                        .font(AppFont.sans(13))
+                        .foregroundStyle(Theme.mut)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.mut)
+            }
+            .padding(Space.s2)
+            .background(Theme.tag)
+            .overlay(alignment: .bottom) {
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        ForEach(review.segments) { segment in
+                            Rectangle()
+                                .fill(segment.color)
+                                .frame(width: geo.size.width * CGFloat(segment.cents) / CGFloat(total))
+                        }
+                    }
+                }
+                .frame(height: 4)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .padding(.top, Space.s3)
+        .popIn(delay: 0.05)
     }
 
     private func periodButtons(_ stats: StatsSnapshot) -> some View {

@@ -10,7 +10,8 @@ import SwiftData
 /// - Charges are only created from the day the subscription was added to the app (`createdAt`) onwards, so a
 ///   Netflix that started in 2019 does not suddenly show years of unconfirmed payments.
 /// - Only dates up to and including today (a charge in the future is not "to confirm" yet).
-/// - Paused subscriptions and charges inside a free trial create nothing. An interrupted subscription creates
+/// - Paused subscriptions and charges inside a free trial create nothing; a pause with a date ends by itself on that
+///   day, and the subscription restarts from it (`Subscription.restart`). An interrupted subscription creates
 ///   nothing after the day it was interrupted (a payment that is already there stays, so it can still be confirmed).
 /// - Running it twice changes nothing (one payment per subscription per day).
 /// - A payment that is still unpaid follows its subscription: if the date or cycle is edited so that the day is
@@ -33,16 +34,24 @@ enum PaymentService {
         var created = 0
         var removed = 0
         var repriced = 0
+        var resumed = 0
 
         for sub in subscriptions {
+            // A pause with a date resumes by itself on that day (build 21).
+            if sub.isPaused, let until = sub.pauseUntil, calendar.startOfDay(for: until) <= today {
+                sub.restart(on: until, calendar: calendar)
+                resumed += 1
+            }
             let addedDay = calendar.startOfDay(for: sub.createdAt)
             var trialEndDay: Date?
             if sub.isTrial, let end = sub.trialEndDate {
                 trialEndDay = calendar.startOfDay(for: end)
             }
 
-            // Every renewal day from the first payment up to today (or up to the day it was interrupted).
-            let lastDay = sub.endedAt.map { calendar.startOfDay(for: $0) }
+            // Every renewal day from the first payment up to today (or up to the day it was interrupted, or the end
+            // of its last paid period / of a trial that just ends).
+            let lastDay = [sub.endedAt.map { calendar.startOfDay(for: $0) }, sub.plannedEndDay].compactMap { $0 }.min()
+            let restartDay = sub.restartedAt.map { calendar.startOfDay(for: $0) }
             var scheduleDays = Set<Date>()
             var n = 0
             var date = sub.firstPaymentDate
@@ -60,6 +69,8 @@ enum PaymentService {
 
             // Unpaid payments follow the subscription.
             for payment in sub.payments where !payment.isPaid {
+                // Waiting payments from before a restart belong to the old calendar: they stay as they are.
+                if let restartDay, day(of: payment, calendar: calendar) < restartDay { continue }
                 if !scheduleDays.contains(day(of: payment, calendar: calendar)) {
                     context.delete(payment)
                     removed += 1
@@ -82,7 +93,7 @@ enum PaymentService {
             }
         }
 
-        if created + removed + repriced > 0 {
+        if created + removed + repriced + resumed > 0 {
             try? context.save()
             AppLog.info("Pagamenti aggiornati: \(created) nuovi, \(removed) tolti, \(repriced) con importo cambiato")
         }

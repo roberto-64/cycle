@@ -140,8 +140,18 @@ enum Notifier {
                 var found = 0
                 var n = 0
                 var previousWasTrial = false
+                // A trial that just ends: one reminder before its last day ("La prova di … finisce domani").
+                if sub.trialJustEnds, let end = sub.trialEndDate {
+                    let endDay = calendar.startOfDay(for: end)
+                    if let reminderDay = calendar.date(byAdding: .day, value: -daysBefore, to: endDay),
+                       let fire = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: reminderDay),
+                       fire > now {
+                        planned.append(trialEndText(for: sub, daysBefore: daysBefore, fire: fire))
+                    }
+                }
                 while found < chargesPerSubscription && n < 5000 && sub.isWithinLimit(n) {
                     let date = sub.renewalDate(n, calendar: calendar)
+                    if sub.isAfterEnd(date, calendar: calendar) { break }
                     n += 1
                     if sub.isInTrial(on: date, calendar: calendar) {
                         previousWasTrial = true
@@ -185,25 +195,36 @@ enum Notifier {
         }
     }
 
-    /// "Netflix si rinnova domani" / "€ 13,99 · Carta Visa", or for the first charge after a free trial
-    /// "La prova di Disney+ sta per finire" / "Primo addebito domani: € 8,99"
-    private static func text(for sub: Subscription, daysBefore: Int, firstAfterTrial: Bool, fire: Date) -> Planned {
-        let when: String
+    /// "oggi", "domani", "tra 3 giorni".
+    private static func whenText(_ daysBefore: Int) -> String {
         switch daysBefore {
-        case 0: when = "oggi"
-        case 1: when = "domani"
-        default: when = "tra \(daysBefore) giorni"
+        case 0: return "oggi"
+        case 1: return "domani"
+        default: return "tra \(daysBefore) giorni"
         }
+    }
+
+    /// A trial that just ends (renewal turned off): "La prova di Disney+ finisce domani".
+    private static func trialEndText(for sub: Subscription, daysBefore: Int, fire: Date) -> Planned {
+        Planned(fire: fire,
+                title: "La prova di \(sub.name) finisce \(whenText(daysBefore))",
+                body: "")
+    }
+
+    /// "Netflix si rinnova domani" / "€ 13,99", or for the first charge after a free trial
+    /// "La prova di Disney+ sta per finire" / "Primo addebito domani: € 8,99". (The payment method was removed in
+    /// build 21: it is not tracked.)
+    private static func text(for sub: Subscription, daysBefore: Int, firstAfterTrial: Bool, fire: Date) -> Planned {
+        let when = whenText(daysBefore)
         let amount = Money.string(Double(sub.amountCents))
         if firstAfterTrial {
             return Planned(fire: fire,
                            title: "La prova di \(sub.name) sta per finire",
                            body: "Primo addebito \(when): \(amount)")
         }
-        let method = sub.paymentMethod.trimmingCharacters(in: .whitespacesAndNewlines)
         return Planned(fire: fire,
                        title: "\(sub.name) si rinnova \(when)",
-                       body: method.isEmpty ? amount : "\(amount) · \(method)")
+                       body: amount)
     }
 
     /// The system asks for permission only once; do it the first time a reminder is actually wanted.

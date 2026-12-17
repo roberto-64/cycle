@@ -2,7 +2,7 @@
 
 Read this file first, then read `DESIGN.md` in full before touching any UI. **`DESIGN.md` holds every design detail; this file holds the project, the decisions and the status.** If the two ever seem to disagree on a design point, `DESIGN.md` wins: fix this file.
 
-Snapshot of 15 Dec 2026, build 20 (rewritten that day: the 11 Nov snapshot was out of date).
+Snapshot of 17 Dec 2026, build 21 (the full rewrite was on 15 Dec, build 20).
 
 ---
 
@@ -34,9 +34,12 @@ Defaults: euros (the only currency). UI in Italian (English planned, see Not bui
 - **What counts as a cost now** (Home totals, Costo mensile, Costo all'anno…): active subscriptions only. Left out: paused ones, running free trials (19 Nov 2026: "the point of free trials is that they're free") and subscriptions with an end (14 Dec 2026). Their confirmed payments still count in the statistics.
 - **Interrupting instead of deleting** (12 Nov 2026): a cancelled subscription is interrupted (it keeps its history in the statistics and moves to the Interrotti list) rather than deleted. Deleting removes the history too, after a warning.
 - **Subscriptions with an end** (14 Dec 2026): "Quanto dura? › Per un periodo" with a number of payments, for things paid once or a few times with no auto-renew.
-- **Price changes:** editing a price changes only a payment due today; waiting payments from earlier days keep the price they were charged at (19 Nov 2026).
+- **Price changes:** editing a price changes only a payment due today; waiting payments from earlier days keep the price they were charged at (19 Nov 2026). Tapping a payment in Pagamenti lets the user enter what was actually paid, and optionally make it the new price "from this payment on" (17 Dec 2026). Never retroactive: past payments keep their amounts, so Prezzi cambiati and totals change only from that date.
+- **Pause and restart** (17 Dec 2026): a pause lasts until "Riprendi" (default) or until a chosen day. Riprendi, Riattiva and a pause reaching its day all restart the subscription **from that day**: that day is a payment, then every cycle from there (resume 42 days late: the calendar simply moves). Past payments are never touched (`restartedAt` keeps older waiting payments where they are).
+- **Payment method is not tracked** (17 Dec 2026: "I don't log it"). Removed from the form and reminders; the stored field stays only so old data and backups load.
 - **Renewal reminders** are local notifications planned on the phone (23 Nov 2026), one switch and time in Impostazioni, days before per subscription.
-- **Free trials** (11 Nov 2026): a subscription can be a trial with an end date; it costs nothing until it ends, and the reminder before the first charge says the trial is ending.
+- **Free trials** (11 Nov 2026): a subscription can be a trial with an end date; it costs nothing until it ends. Since 17 Dec 2026 the form asks what happens at the end: **Finisce** (default: the user turns auto-renew off as soon as a trial starts, so it simply ends, moves to Interrotti as "Prova finita", never asks for a payment) or **Diventa un abbonamento** (first charge in Da confermare, reminder "Primo addebito domani"). Trials made before build 21 keep the old behaviour (`trialEndsAtEnd` = false).
+- **Il tuo <anno>** (17 Dec 2026): a year in review at the top of Statistiche in December and January only. A fuller version is planned for 2027 (the user said it will be more detailed then).
 - **Statistiche** (12 Nov 2026): rejected a paid-vs-due comparison and a "Variazione" tile (yearly renewals skew any month-to-month cash comparison); a calendar-year button replaced "Tutto".
 
 ### Name
@@ -61,7 +64,8 @@ Cycle/
               Backup, AutoBackup        JSON export/import, daily automatic backups
               StoreInfo, CategoryStore, Format, AppLog, CrashWatch, DiagnosticsExport
   Views/      Root, CycleTabBar, Home, SubscriptionRow, CategoryBar, SwipeToDelete, InterruptedRow,
-              SubscriptionForm, Calendar, Statistics, Payments, Settings, WipeAlarm, BackupImporter, DocumentPicker
+              SubscriptionDetail (+ PauseSheet), SubscriptionForm, Calendar, Statistics, YearReview,
+              Payments (+ "Quanto hai pagato?"), Settings, WipeAlarm, BackupImporter, DocumentPicker
   Resources/  Assets.xcassets (AppIcon, AccentColor)
 ```
 
@@ -72,18 +76,19 @@ Cycle/
 
 ---
 
-## 4. Status (build 20, 15 Dec 2026)
+## 4. Status (build 21, 17 Dec 2026)
 
-Built and working on the phone:
-- **Home:** greeting, big monthly total, category bar with legend, "next 7 days" strip, list with progress rings, swipe to Interrompi/Elimina, Interrotti list with Riattiva.
-- **Add/edit sheet:** live preview, name suggestions, big amount, category tiles, cycle, first payment, Quanto dura?, Più dettagli (payment method, trial, reminder, notes), delete.
+Build 21 was written on 17 Dec and is waiting to be tested on the phone (the user will look for bugs). Built:
+- **Home:** greeting, big monthly total, category bar with legend, "next 7 days" strip, "Prove in corso" box, list with progress rings (paused ones say "In pausa"), swipe to Stop/Elimina, Interrotti list with Riattiva. A tap opens the detail page.
+- **Detail page** (build 21): ring and price, Prossimo addebito · Speso finora · All'anno, facts, Storico pagamenti with price changes, Metti in pausa / Riprendi / Riattiva, Interrompi, Elimina; "Modifica" opens the edit sheet.
+- **Add/edit sheet:** live preview, name suggestions, big amount, category tiles, cycle, first payment, Quanto dura?, Più dettagli (trial with "Alla fine della prova", reminder, notes), delete (not when opened from the detail page).
 - **Calendario:** 12-month strip and renewals list.
-- **Statistiche:** periods, tiles, Andamento, Per categoria, Abbonamenti più cari, Prezzi cambiati, In breve.
-- **Pagamenti:** da confermare with hold-to-confirm, next 30 days, history, tab badge.
+- **Statistiche:** "Il tuo <anno>" button in Dec/Jan (build 21), periods, tiles, Andamento, Per categoria, Abbonamenti più cari, Prezzi cambiati, In breve.
+- **Pagamenti:** da confermare with hold-to-confirm, tap for "Quanto hai pagato?" (build 21), next 30 days, history, tab badge.
 - **Impostazioni:** Aspetto, Promemoria (incl. test reminder), Dati (export/import, automatic backups, diagnostics), Informazioni.
 - **Safety net:** daily automatic backups (Files › Sul mio iPhone › Cycle › Backup automatici, keeps 30, never when empty), safety copy before a restore, missing-data alarm with one-tap restore, crash log.
 
-**Not built yet** (agreed plans, see `DESIGN.md`): Home search, filters and other sorts; the Dettaglio screen; pausing (exists in the data, no button); Impostazioni › Lingua and › Categorie; the English text catalogue (`Localizable.xcstrings`; all text is Italian in the views today); skipping or editing a single payment.
+**Not built yet** (agreed plans, see `DESIGN.md`): Home search, filters and other sorts; Impostazioni › Lingua and › Categorie; the English text catalogue (`Localizable.xcstrings`; all text is Italian in the views today); skipping a single payment.
 
 ---
 
@@ -94,6 +99,8 @@ Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Stat
 **To check on the phone after build 19:** grab a row again while it is still bouncing after a swipe; the code suggests it may jump to its resting place before following the finger. If it does, fix it in the next build.
 
 **Left alone on purpose (15 Dec 2026):** text size following iPhone Settings (Dynamic Type). It touches every screen; the user chose not to do it for now.
+
+**Build 21 (17 Dec 2026)** added the detail page, pause with restart-from-that-day, "Quanto hai pagato?", trials that just end with the Prove in corso box, "Il tuo 2026", and removed the payment method. It was designed with a preview and approved feature by feature, then written in one go; the user is testing it on the phone. **Fix whatever they find first.** Things worth trying: open, edit and delete from the detail page; pause by hand and until a date, then Riprendi (today should become a payment); tap a payment and change its amount with and without "Aggiorna anche il prezzo"; a new trial with Finisce (should end in Interrotti as "Prova finita"); "Il tuo 2026" in Statistiche.
 
 Nothing else is scheduled: the user picks from Not built yet.
 

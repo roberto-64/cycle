@@ -11,7 +11,8 @@ struct HomeView: View {
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
 
     @State private var showSettings = false
-    @State private var editing: Subscription?
+    /// The subscription whose detail page is open (build 21: a tap on a row opens it).
+    @State private var detail: Subscription?
     /// The row that is swiped open (only one at a time), and the one waiting for "Eliminare?".
     @State private var openRow: PersistentIdentifier?
     @State private var deleting: Subscription?
@@ -31,6 +32,22 @@ struct HomeView: View {
     private let upcomingDays = 7
 
     var body: some View {
+        NavigationStack {
+            content
+                // Home draws its own header; the title only names the detail page's back button ("‹ Home").
+                .navigationTitle("Home")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $detail) { item in
+                    SubscriptionDetailView(subscription: item,
+                                           onDelete: { leaveAndDelete($0) },
+                                           onStopped: { showInterrupted = true })
+                }
+        }
+        // The back button ("‹ Home") and "Modifica" in the accent colour.
+        .tint(accent.color)
+    }
+
+    private var content: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             ScrollView {
@@ -46,8 +63,13 @@ struct HomeView: View {
                         if !upcoming.isEmpty {
                             upcomingStrip
                         }
-                        listHeader
-                        list
+                        if !trials.isEmpty {
+                            trialsSection
+                        }
+                        if !sortedSubscriptions.isEmpty {
+                            listHeader
+                            list
+                        }
                     }
                     if !interrupted.isEmpty {
                         interruptedSection
@@ -77,9 +99,6 @@ struct HomeView: View {
                 // Home behind it into a card with small corners, which clashed with these 32 ones (build 20).
                 .presentationDetents([.fraction(0.94)])
                 .presentationCornerRadius(32)
-        }
-        .sheet(item: $editing) { item in
-            SubscriptionFormView(subscription: item)
         }
         .confirmationDialog("Eliminare «\(dialogName)»?",
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -137,9 +156,18 @@ struct HomeView: View {
         activeSubscriptions.filter { !$0.isPaused && $0.daysUntilCharge() <= upcomingDays }
     }
 
-    /// Default order: the next renewal first.
+    /// Free trials still running (and not paused): they live in "Prove in corso" above the list (build 21).
+    private var trials: [Subscription] {
+        activeSubscriptions
+            .filter { $0.isInTrialNow && !$0.isPaused }
+            .sorted { ($0.trialEndDate ?? .distantFuture) < ($1.trialEndDate ?? .distantFuture) }
+    }
+
+    /// Default order: the next renewal first (running trials are listed above, in "Prove in corso").
     private var sortedSubscriptions: [Subscription] {
-        activeSubscriptions.sorted { $0.nextCharge() < $1.nextCharge() }
+        activeSubscriptions
+            .filter { !($0.isInTrialNow && !$0.isPaused) }
+            .sorted { $0.nextCharge() < $1.nextCharge() }
     }
 
     /// What each category costs per month, biggest first (drives the bar and the legend).
@@ -343,7 +371,7 @@ struct HomeView: View {
                     onDelete: { askDelete(pair.element) },
                     onTap: {
                         Haptics.selection()
-                        editing = pair.element
+                        detail = pair.element
                     }
                 ) {
                     SubscriptionRow(subscription: pair.element, delay: delay)
@@ -367,6 +395,16 @@ struct HomeView: View {
             try? modelContext.save()
         }
         AppLog.info("Abbonamento eliminato (scorrimento)")
+    }
+
+    /// "Elimina abbonamento" on the detail page: leave the page first, then delete once it has slid away, so the page
+    /// never shows a subscription that no longer exists.
+    private func leaveAndDelete(_ item: Subscription) {
+        detail = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            delete(item)
+        }
     }
 
     /// Opens "Interrompere «…»?" (the name is stored first, see `dialogName`).
@@ -394,20 +432,55 @@ struct HomeView: View {
         AppLog.info("Abbonamento interrotto (scorrimento)")
     }
 
-    /// Brings an interrupted subscription back. Its charges start again from today, so the months it was
-    /// interrupted never turn into payments "da confermare".
+    /// Brings an interrupted subscription back. It starts again today: today is a payment, then every cycle from
+    /// today (build 21), so the months it was interrupted never turn into payments "da confermare".
     private func reactivate(_ item: Subscription) {
         Haptics.soft(0.6)
         withAnimation(Motion.spring) {
             openRow = nil
-            item.endedAt = nil
-            // A finished one renews again from now on (its fixed number of payments is lifted).
-            item.paymentLimit = nil
-            item.createdAt = Date.now
+            item.restart(on: Date.now)
         }
         try? modelContext.save()
         PaymentService.sync(modelContext)
         AppLog.info("Abbonamento riattivato")
+    }
+
+    // MARK: Prove in corso
+
+    /// Running free trials, in a quiet filled box above the list: how long is left, and what happens after.
+    private var trialsSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Prove in corso")
+                    .serif(22)
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Text("\(trials.count)")
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+            }
+            .padding(.top, Space.s4)
+            .padding(.bottom, Space.s1)
+
+            VStack(spacing: 0) {
+                ForEach(Array(trials.enumerated()), id: \.element.id) { pair in
+                    Button {
+                        Haptics.selection()
+                        detail = pair.element
+                    } label: {
+                        TrialRow(subscription: pair.element)
+                            .overlay(alignment: .top) {
+                                if pair.offset > 0 { Hairline() }
+                            }
+                    }
+                    .buttonStyle(PressStyle(scale: 0.98))
+                }
+            }
+            .padding(.horizontal, Space.s2)
+            .background(Theme.tag, in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+        }
+        .popIn(delay: 0.35)
+        .animation(Motion.bounce, value: trials.map(\.persistentModelID))
     }
 
     // MARK: Interrotti
@@ -450,7 +523,7 @@ struct HomeView: View {
                             onDelete: { askDelete(item) },
                             onTap: {
                                 Haptics.selection()
-                                editing = item
+                                detail = item
                             }
                         ) {
                             InterruptedRow(subscription: item)
@@ -490,5 +563,62 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, Space.s7)
         .popIn()
+    }
+}
+
+/// One running free trial in "Prove in corso": "finisce tra 5 giorni", and on the right what follows:
+/// "Gratis · poi finisce" when it just ends, or "€ 8,99 · poi € 8,99 al mese" when it becomes a subscription.
+private struct TrialRow: View {
+    let subscription: Subscription
+
+    private var leftText: String {
+        guard let end = subscription.trialEndDate else { return "Prova" }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date.now),
+                                           to: calendar.startOfDay(for: end)).day ?? 0
+        switch days {
+        case ...0: return "finisce oggi"
+        case 1: return "finisce domani"
+        default: return "finisce tra \(days) giorni"
+        }
+    }
+
+    var body: some View {
+        let amount = Money.string(Double(subscription.amountCents))
+        HStack(spacing: Space.s2) {
+            Image(systemName: subscription.category?.symbol ?? "square.stack")
+                .font(.system(size: 19, weight: .regular))
+                .foregroundStyle(subscription.tintInk)
+                .frame(width: 40, height: 40)
+                .background(subscription.tint.opacity(0.7), in: Circle())
+
+            VStack(alignment: .leading, spacing: Space.s0) {
+                Text(subscription.name)
+                    .serif(17)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(leftText)
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: Space.s1)
+
+            VStack(alignment: .trailing, spacing: Space.s0) {
+                Text(subscription.trialEndsAtEnd ? "Gratis" : amount)
+                    .serif(17)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(subscription.trialEndsAtEnd ? "poi finisce" : "poi \(amount) \(subscription.perText)")
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Theme.mut)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .padding(.vertical, Space.s2)
+        .contentShape(Rectangle())
     }
 }
