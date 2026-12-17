@@ -22,8 +22,8 @@ struct StatisticsView: View {
     @State private var openCategories: Set<String> = []
     /// The bars grow up from the floor once, when the page appears.
     @State private var barsShown = false
-    /// "Il tuo <anno>" is open (build 21).
-    @State private var showYear = false
+    /// The year whose "Il tuo <anno>" page is open, or nil (build 21; a year since build 22).
+    @State private var openReviewYear: Int?
 
     private let barMaxHeight: CGFloat = 112
     private let pieceGap: CGFloat = 4
@@ -36,10 +36,8 @@ struct StatisticsView: View {
                 // The page draws its own title; this one only names the year page's back button ("‹ Statistiche").
                 .navigationTitle("Statistiche")
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(isPresented: $showYear) {
-                    if let year = YearReview.reviewYear() {
-                        YearReviewView(review: YearReview(year: year, payments: payments, subscriptions: subscriptions))
-                    }
+                .navigationDestination(item: $openReviewYear) { year in
+                    YearReviewView(review: YearReview(year: year, payments: payments, subscriptions: subscriptions))
                 }
         }
         .tint(accent.color)
@@ -47,7 +45,10 @@ struct StatisticsView: View {
 
     private var page: some View {
         let stats = StatsSnapshot(payments: payments, subscriptions: subscriptions, period: period, year: year)
-        let review = YearReview.reviewYear().map {
+        // Which year the button offers (build 22): the year picked with the year pill, in any month; otherwise, in
+        // December and January only, the year to look back at.
+        let reviewYear: Int? = period == .year ? year : YearReview.reviewYear()
+        let review = reviewYear.map {
             YearReview(year: $0, payments: payments, subscriptions: subscriptions)
         }
         return ZStack {
@@ -55,11 +56,11 @@ struct StatisticsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header(stats)
-                    // December and January only, and only once something was paid that year.
+                    periodButtons(stats)
+                    // Under the pills, since it follows them; only once something was paid that year.
                     if let review, review.count > 0 {
                         yearButton(review)
                     }
-                    periodButtons(stats)
                     tiles(stats)
                     trendSection(stats)
                     categorySection(stats)
@@ -96,11 +97,11 @@ struct StatisticsView: View {
         let total = max(1, review.segments.reduce(0) { $0 + $1.cents })
         return Button {
             Haptics.selection()
-            showYear = true
+            openReviewYear = review.year
         } label: {
             HStack(spacing: Space.s2) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Il tuo \(String(review.year))")
+                    Text(review.title)
                         .serif(22)
                         .foregroundStyle(Theme.ink)
                     Text("L’anno in abbonamenti")
@@ -130,8 +131,8 @@ struct StatisticsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.98))
-        .padding(.top, Space.s3)
-        .popIn(delay: 0.05)
+        .padding(.top, Space.s2)
+        .transition(.scale(scale: 0.97).combined(with: .opacity))
     }
 
     private func periodButtons(_ stats: StatsSnapshot) -> some View {

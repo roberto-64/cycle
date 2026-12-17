@@ -83,7 +83,7 @@ Build 21 was written on 17 Dec and is waiting to be tested on the phone (the use
 - **Detail page** (build 21): ring and price, Prossimo addebito · Speso finora · All'anno, facts, Storico pagamenti with price changes, Metti in pausa / Riprendi / Riattiva, Interrompi, Elimina; "Modifica" opens the edit sheet.
 - **Add/edit sheet:** live preview, name suggestions, big amount, category tiles, cycle, first payment, Quanto dura?, Più dettagli (trial with "Alla fine della prova", reminder, notes), delete (not when opened from the detail page).
 - **Calendario:** 12-month strip and renewals list.
-- **Statistiche:** "Il tuo <anno>" button in Dec/Jan (build 21), periods, tiles, Andamento, Per categoria, Abbonamenti più cari, Prezzi cambiati, In breve.
+- **Statistiche:** "Il tuo <anno>" button whenever a year is picked, and on every period in Dec/Jan (builds 21–22), periods, tiles, Andamento, Per categoria, Abbonamenti più cari, Prezzi cambiati, In breve.
 - **Pagamenti:** da confermare with hold-to-confirm, tap for "Quanto hai pagato?" (build 21), next 30 days, history, tab badge.
 - **Impostazioni:** Aspetto, Promemoria (incl. test reminder), Dati (export/import, automatic backups, diagnostics), Informazioni.
 - **Safety net:** daily automatic backups (Files › Sul mio iPhone › Cycle › Backup automatici, keeps 30, never when empty), safety copy before a restore, missing-data alarm with one-tap restore, crash log.
@@ -102,9 +102,7 @@ Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Stat
 
 **Build 21 (17 Dec 2026)** added the detail page, pause with restart-from-that-day, "Quanto hai pagato?", trials that just end with the Prove in corso box, "Il tuo 2026", and removed the payment method. It was designed with a preview and approved feature by feature, then written in one go; the user is testing it on the phone. **Fix whatever they find first.** Things worth trying: open, edit and delete from the detail page; pause by hand and until a date, then Riprendi (today should become a payment); tap a payment and change its amount with and without "Aggiorna anche il prezzo"; a new trial with Finisce (should end in Interrotti as "Prova finita"); "Il tuo 2026" in Statistiche.
 
-**To do next (asked 17 Dec 2026):** a way to open "Il tuo <anno>" outside December and January. Today the button only shows in those two months. Where it goes is not decided yet: show options in a preview first.
-
-**Build 22 (17 Dec 2026)** fixed the first bug found in build 21: on Home and Statistiche the list ran under the tab bar with no room at the bottom (the NavigationStack added in build 21 ignored the tab bar's safe-area inset). The tab bar now floats over the screens and every scrolling screen leaves room for it with `tabBarSpace()` (in `CycleTabBar.swift`): **any new scrolling screen must call it too.**
+**Build 22 (17 Dec 2026)** fixed the first bug found in build 21: on Home and Statistiche the list ran under the tab bar with no room at the bottom (the NavigationStack added in build 21 ignored the tab bar's safe-area inset). The tab bar now floats over the screens and every scrolling screen leaves room for it with `tabBarSpace()` (in `CycleTabBar.swift`): **any new scrolling screen must call it too.** Build 22 also opens "Il tuo <anno>" outside December and January (asked 17 Dec 2026, chosen from three options with a preview): the button appears whenever a year is picked with the year pill, for any year; a running year says "finora".
 
 Nothing else is scheduled: the user picks from Not built yet.
 

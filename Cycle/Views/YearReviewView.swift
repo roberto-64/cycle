@@ -1,8 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// "Il tuo 2026" (build 21): the year in subscriptions, one scrolling page opened from the top of Statistiche.
-/// The button shows only in December and January (January looks back at the year before).
+/// "Il tuo 2026" (build 21): the year in subscriptions, one scrolling page opened from Statistiche.
+/// The button shows whenever a year is picked with the year pill (any month, any year; build 22), and in December
+/// and January on every period (January looks back at the year before). A year still running says "finora".
 /// - A big ring drawn exactly like the app icon (tools/icon/make_icon.py): one piece per category, 6° gaps, straight
 ///   cuts towards the centre, corners rounded by 12% of the ring's width. The pieces pop into place one by one, and
 ///   the amount in the middle counts up.
@@ -21,7 +22,7 @@ struct YearReviewView: View {
             Theme.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("Il tuo \(String(review.year))")
+                    Text(review.title)
                         .serif(32)
                         .foregroundStyle(Theme.ink)
                     Text(review.subtitle)
@@ -384,8 +385,23 @@ struct YearReview {
         return date.formatted(.dateTime.month(.wide)).capitalized
     }
 
-    /// "Da novembre, quando hai iniziato a usare Cycle", or "Da gennaio a dicembre" for a full year.
+    /// True for the current year before December: it is still running, so the page says "finora" (build 22).
+    var isRunning: Bool {
+        let calendar = Calendar.current
+        return year == calendar.component(.year, from: Date.now) && calendar.component(.month, from: Date.now) < 12
+    }
+
+    /// "Il tuo 2026", or "Il tuo 2027 finora" while the year is still running.
+    var title: String {
+        "Il tuo \(String(year))" + (isRunning ? " finora" : "")
+    }
+
+    /// "Da novembre, quando hai iniziato a usare Cycle"; "Da gennaio a oggi" for a running year; "Da gennaio a
+    /// dicembre" for a full one.
     var subtitle: String {
+        if isRunning && firstMonth == 0 {
+            return "Da gennaio a oggi"
+        }
         if firstMonth > 0 {
             let name = YearReview.monthName(firstMonth, year: year).lowercased()
             return "Da \(name), quando hai iniziato a usare Cycle"
