@@ -168,7 +168,7 @@ struct HomeView: View {
     private var sortedSubscriptions: [Subscription] {
         activeSubscriptions
             .filter { !($0.isInTrialNow && !$0.isPaused) }
-            .sorted { $0.nextCharge() < $1.nextCharge() }
+            .sorted { $0.listDay() < $1.listDay() }
     }
 
     /// What each category costs per month, biggest first (drives the bar and the legend).

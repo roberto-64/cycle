@@ -28,6 +28,15 @@ extension Subscription {
         return "Ogni \(cycleEvery) \(cycleUnit.label(count: cycleEvery))"
     }
 
+    /// The day that places it in the Home list (build 23): its next charge, or, when no charge is coming because it
+    /// ends (last payment already made, a trial that just ends), the day it ends. So "finisce il 13 gen" sorts by
+    /// 13 Jan instead of falling to the bottom.
+    func listDay(calendar: Calendar = .current) -> Date {
+        let next = nextCharge(calendar: calendar)
+        if next == .distantFuture, let end = plannedEndDay { return end }
+        return next
+    }
+
     /// "al mese", "all’anno", "ogni 3 mesi"... (next to an amount).
     var perText: String {
         if cycleEvery == 1 {

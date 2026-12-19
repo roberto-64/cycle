@@ -2,7 +2,7 @@
 
 Read this file first, then read `DESIGN.md` in full before touching any UI. **`DESIGN.md` holds every design detail; this file holds the project, the decisions and the status.** If the two ever seem to disagree on a design point, `DESIGN.md` wins: fix this file.
 
-Snapshot of 17 Dec 2026, build 22 (the full rewrite was on 15 Dec, build 20).
+Snapshot of 19 Dec 2026, build 23 (the full rewrite was on 15 Dec, build 20).
 
 ---
 
@@ -103,6 +103,8 @@ Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Stat
 **Build 21 (17 Dec 2026)** added the detail page, pause with restart-from-that-day, "Quanto hai pagato?", trials that just end with the Prove in corso box, "Il tuo 2026", and removed the payment method. It was designed with a preview and approved feature by feature, then written in one go; the user is testing it on the phone. **Fix whatever they find first.** Things worth trying: open, edit and delete from the detail page; pause by hand and until a date, then Riprendi (today should become a payment); tap a payment and change its amount with and without "Aggiorna anche il prezzo"; a new trial with Finisce (should end in Interrotti as "Prova finita"); "Il tuo 2026" in Statistiche.
 
 **Build 22 (17 Dec 2026)** fixed the first bug found in build 21: on Home and Statistiche the list ran under the tab bar with no room at the bottom (the NavigationStack added in build 21 ignored the tab bar's safe-area inset). The tab bar now floats over the screens and every scrolling screen leaves room for it with `tabBarSpace()` (in `CycleTabBar.swift`): **any new scrolling screen must call it too.** Build 22 also opens "Il tuo <anno>" outside December and January (asked 17 Dec 2026, chosen from three options with a preview): the button appears whenever a year is picked with the year pill, for any year; a running year says "finora".
+
+**Build 23 (19 Dec 2026)** fixed the Home list order: a subscription with no charge left (its last payment made, "finisce il 13 gen") sorted as "never" and fell to the bottom; it now sorts by its end day (`listDay()` in `SubscriptionDisplay.swift`).
 
 Nothing else is scheduled: the user picks from Not built yet.
 
