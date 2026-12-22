@@ -46,17 +46,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log
 
+      # The file carries the build number (Cycle-24.ipa), read from the app that was just built, so an
+      # older download can never be mistaken for the new one (same as Scoot).
       - name: Package IPA
+        id: package
         run: |
+          set -euo pipefail
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Cycle.app Payload/
-          zip -qr Cycle.ipa Payload
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/Cycle.app/Info.plist)"
+          zip -qr "Cycle-${BUILD}.ipa" Payload
+          echo "name=Cycle-${BUILD}" >> "$GITHUB_OUTPUT"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Cycle-ipa
-          path: Cycle.ipa
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ steps.package.outputs.name }}.ipa
+          if-no-files-found: error
 
       - name: Upload build log
         if: always()

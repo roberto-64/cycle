@@ -138,7 +138,7 @@ Nothing else is scheduled: the user picks from Not built yet.
 
 1. Claude commits to the repo `roberto-64/cycle` (public since 14 Dec 2026; after the user's OK each time).
 2. The **Build IPA** workflow runs on every push to `main` (and can be started by hand in the Actions tab).
-3. On success, download the `Cycle-ipa` artifact, unzip it, upload the .ipa to Signulous and install it on the iPhone.
+3. On success, download the `Cycle-<build>` artifact (from build 24 on the file name carries the build number, e.g. `Cycle-24.ipa`, asked 22 Dec 2026), unzip it, upload the .ipa to Signulous and install it on the iPhone.
 4. On failure, Claude reads the errors from the run (or the `build-log` artifact) and fixes them.
 
 ---
