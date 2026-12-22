@@ -9,6 +9,9 @@ import SwiftData
 /// - Per categoria (tap to open the subscriptions inside), Abbonamenti più cari, Prezzi cambiati, In breve.
 /// Interrupted subscriptions keep their past payments here; only the current-cost figures leave them out.
 struct StatisticsView: View {
+    /// A year whose "Il tuo <anno>" page should open now (its notification was tapped), or nil. Cleared once opened.
+    @Binding var requestedYear: Int?
+
     @Query(sort: \Payment.dueDate) private var payments: [Payment]
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
     @Environment(\.colorScheme) private var scheme
@@ -41,6 +44,14 @@ struct StatisticsView: View {
                 }
         }
         .tint(accent.color)
+        .task(id: requestedYear) {
+            guard let wanted = requestedYear else { return }
+            // Let the screen settle first: when the tap also started the app, it has only just been built.
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            openReviewYear = wanted
+            requestedYear = nil
+        }
     }
 
     private var page: some View {

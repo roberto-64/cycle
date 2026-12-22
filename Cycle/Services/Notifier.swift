@@ -1,6 +1,14 @@
+import Combine
 import Foundation
 import SwiftData
 import UserNotifications
+
+/// The year whose "Il tuo <anno>" page was asked for by tapping its notification (build 23). `RootView` watches it,
+/// moves to Statistiche and opens the page, then sets it back to nil. It also works when the tap starts the app.
+final class YearReviewLink: ObservableObject {
+    static let shared = YearReviewLink()
+    @Published var year: Int?
+}
 
 /// Local notifications (planned on the phone, no server): the "save a copy of your data" reminder and the
 /// renewal reminders ("Netflix si rinnova domani").
@@ -32,6 +40,16 @@ enum Notifier {
                                     willPresent notification: UNNotification,
                                     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
             completionHandler([.banner, .list, .sound])
+        }
+
+        /// A tap on a notification. Only "Il tuo <anno> è pronto!" leads somewhere; the others just open the app.
+        func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                    didReceive response: UNNotificationResponse,
+                                    withCompletionHandler completionHandler: @escaping () -> Void) {
+            if let year = response.notification.request.content.userInfo[Notifier.yearKey] as? Int {
+                DispatchQueue.main.async { YearReviewLink.shared.year = year }
+            }
+            completionHandler()
         }
     }
 
@@ -108,6 +126,35 @@ enum Notifier {
         schedule(at: fire)
     }
 
+    // MARK: Il tuo <anno> (31 December, build 23)
+
+    static let yearID = prefix + "year"
+    static let yearKey = "reviewYear"
+
+    /// Plans "Il tuo 2026 è pronto!" for 31 December at the reminder time. Follows the "Avvisi di rinnovo" switch, and
+    /// is planned only once something was paid this year (the page would be empty otherwise). Re-planned together
+    /// with the renewal reminders; after its time has passed nothing is planned until the next year.
+    private static func rescheduleYearReview(_ subscriptions: [Subscription], on: Bool, hour: Int, minute: Int, now: Date) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [yearID])
+        let calendar = Calendar.current
+        let year = calendar.component(.year, from: now)
+        let comps = DateComponents(year: year, month: 12, day: 31, hour: hour, minute: minute)
+        guard on, let fire = calendar.date(from: comps), fire > now else { return }
+        let paidThisYear = subscriptions.contains { sub in
+            sub.payments.contains { $0.isPaid && calendar.component(.year, from: $0.dueDate) == year }
+        }
+        guard paidThisYear else { return }
+        askOnce()
+        let content = UNMutableNotificationContent()
+        content.title = "Il tuo \(String(year)) è pronto!"
+        content.body = "Guarda il tuo anno in abbonamenti."
+        content.sound = .default
+        content.userInfo = [yearKey: year]
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        center.add(UNNotificationRequest(identifier: yearID, content: content, trigger: trigger))
+    }
+
     // MARK: Renewal reminders
 
     /// Re-plans every renewal reminder from the saved subscriptions. Called when the app opens, whenever a
@@ -129,6 +176,7 @@ enum Notifier {
         let on = d.object(forKey: renewalsOnKey) as? Bool ?? true
         let hour = d.object(forKey: hourKey) as? Int ?? 9
         let minute = d.object(forKey: minuteKey) as? Int ?? 0
+        rescheduleYearReview(subscriptions, on: on, hour: hour, minute: minute, now: now)
 
         var planned: [Planned] = []
         if on {

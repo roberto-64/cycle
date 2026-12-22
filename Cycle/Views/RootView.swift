@@ -15,6 +15,9 @@ struct RootView: View {
     /// All subscriptions, only to notice when anything that affects a renewal reminder changes.
     @Query private var subscriptions: [Subscription]
 
+    /// Set when "Il tuo <anno> è pronto!" is tapped (31 December, build 23).
+    @ObservedObject private var yearLink = YearReviewLink.shared
+
     @State private var tab: AppTab = .home
     /// The screens opened so far. A screen is only built the first time you open it, so its entrance animation
     /// plays once (Home when the app starts, the others the first time you visit them) and never again.
@@ -56,6 +59,11 @@ struct RootView: View {
             CategoryStore.seedIfNeeded(modelContext)
             appBecameActive()
         }
+        // The 31 December notification was tapped (also when that tap started the app): go to Statistiche, which
+        // opens the page. An open sheet stays, so nothing being typed is lost; the page waits behind it.
+        .onChange(of: yearLink.year, initial: true) { _, year in
+            if year != nil { tab = .stats }
+        }
         // Any change that moves a reminder (added, edited, interrupted, deleted, restored) re-plans them all.
         .onChange(of: reminderSignature) { _, _ in
             Notifier.rescheduleRenewals(subscriptions)
@@ -87,7 +95,7 @@ struct RootView: View {
                     .accessibilityHidden(tab != .calendar)
             }
             if visited.contains(.stats) {
-                StatisticsView()
+                StatisticsView(requestedYear: $yearLink.year)
                     .opacity(tab == .stats ? 1 : 0)
                     .allowsHitTesting(tab == .stats)
                     .accessibilityHidden(tab != .stats)
