@@ -180,8 +180,8 @@ private struct Reveal<Content: View>: View {
                     GeometryReader { geo in
                         // The tab bar covers about the last 100 pt of the screen.
                         Color.clear
-                            .onChange(of: geo.frame(in: .global).minY < UIScreen.main.bounds.height - 130, initial: true) { _, near in
-                                if near {
+                            .onChange(of: geo.frame(in: .global).minY < Motion.revealLine, initial: true) { _, near in
+                                if near || Motion.showsAtOnce {
                                     seen = true
                                     if ready { opened = true }
                                 }
@@ -364,8 +364,8 @@ private struct YearReviewContent: View {
                         if !still {
                             GeometryReader { geo in
                                 Color.clear
-                                    .onChange(of: geo.frame(in: .global).minY < UIScreen.main.bounds.height - 130, initial: true) { _, near in
-                                        if near { rowsSeen = max(rowsSeen, line.id + 1) }
+                                    .onChange(of: geo.frame(in: .global).minY < Motion.revealLine, initial: true) { _, near in
+                                        if near || Motion.showsAtOnce { rowsSeen = max(rowsSeen, line.id + 1) }
                                     }
                             }
                         }

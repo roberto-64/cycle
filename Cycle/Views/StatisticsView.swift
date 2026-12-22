@@ -23,8 +23,7 @@ struct StatisticsView: View {
     @State private var selectedBar: Int?
     /// Category rows that are open.
     @State private var openCategories: Set<String> = []
-    /// The bars grow up from the floor once, when the page appears.
-    @State private var barsShown = false
+    @State private var clock = EntranceClock()
     /// The year whose "Il tuo <anno>" page is open, or nil (build 21; a year since build 22).
     @State private var openReviewYear: Int?
 
@@ -44,6 +43,7 @@ struct StatisticsView: View {
                 }
         }
         .tint(accent.color)
+        .environment(\.entranceClock, clock)
         .task(id: requestedYear) {
             guard let wanted = requestedYear else { return }
             // Let the screen settle first: when the tap also started the app, it has only just been built.
@@ -84,7 +84,6 @@ struct StatisticsView: View {
             }
             .tabBarSpace()
         }
-        .onAppear { barsShown = true }
     }
 
     // MARK: Header and period buttons
@@ -345,8 +344,7 @@ struct StatisticsView: View {
                 }
             }
         }
-        .scaleEffect(x: 1, y: barsShown ? 1 : 0.001, anchor: .bottom)
-        .animation(Motion.bounce?.delay(0.3 + 0.04 * Double(bar.id)), value: barsShown)
+        .modifier(GrowUp(delay: 0.04 * Double(bar.id)))
     }
 
     // MARK: Per categoria
@@ -354,15 +352,17 @@ struct StatisticsView: View {
     private func categorySection(_ stats: StatsSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionTitle("Per categoria", trailing: stats.categories.isEmpty ? nil : Money.string(Double(stats.paidCents)))
+                .popIn(delay: 0.2)
             if stats.categories.isEmpty {
                 emptyLine("Ancora nessun pagamento confermato in questo periodo.")
+                    .popIn(delay: 0.25)
             } else {
-                ForEach(stats.categories) { row in
-                    categoryRow(row, total: stats.paidCents)
+                ForEach(Array(stats.categories.enumerated()), id: \.element.id) { pair in
+                    categoryRow(pair.element, total: stats.paidCents)
+                        .popIn(delay: 0.25 + 0.08 * Double(min(pair.offset, 8)))
                 }
             }
         }
-        .popIn(delay: 0.2)
     }
 
     private func emptyLine(_ text: String) -> some View {
@@ -454,10 +454,13 @@ struct StatisticsView: View {
         let top = stats.priciest.first?.yearlyCents ?? 1
         return VStack(alignment: .leading, spacing: 0) {
             sectionTitle("Abbonamenti più cari", trailing: stats.priciest.isEmpty ? nil : "all'anno")
+                .popIn(delay: 0.25)
             if stats.priciest.isEmpty {
                 emptyLine("Nessun abbonamento attivo.")
+                    .popIn(delay: 0.3)
             } else {
-                ForEach(stats.priciest) { line in
+                ForEach(Array(stats.priciest.enumerated()), id: \.element.id) { pair in
+                    let line = pair.element
                     VStack(alignment: .leading, spacing: 0) {
                         Hairline()
                         VStack(alignment: .leading, spacing: Space.s1) {
@@ -483,10 +486,10 @@ struct StatisticsView: View {
                         }
                         .padding(.vertical, Space.s2)
                     }
+                    .popIn(delay: 0.3 + 0.08 * Double(min(pair.offset, 8)))
                 }
             }
         }
-        .popIn(delay: 0.25)
     }
 
     // MARK: Prezzi cambiati
@@ -587,9 +590,12 @@ struct StatisticsView: View {
 
 // MARK: - A thin bar showing a share
 
+/// It runs out from the left once its row has arrived (build 24; it used to be full from the start).
 private struct ShareBar: View {
     var fraction: Double
     var color: Color
+    @Environment(\.entrance) private var entrance
+    @State private var grown = false
 
     var body: some View {
         GeometryReader { geo in
@@ -597,11 +603,15 @@ private struct ShareBar: View {
                 Capsule().fill(Theme.line)
                 Capsule()
                     .fill(color)
-                    .frame(width: max(6, geo.size.width * CGFloat(min(1, max(0, fraction)))))
+                    .frame(width: grown ? max(6, geo.size.width * CGFloat(min(1, max(0, fraction)))) : 0)
             }
         }
         .frame(height: 6)
         .animation(Motion.spring, value: fraction)
+        .onChange(of: entrance.shown, initial: true) { _, now in
+            guard now, !grown else { return }
+            withAnimation(Motion.glide?.delay(entrance.delay + 0.25)) { grown = true }
+        }
     }
 }
 

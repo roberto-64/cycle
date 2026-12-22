@@ -67,6 +67,7 @@ struct SettingsView: View {
                         }
                         .font(AppFont.sans(15))
                         .foregroundStyle(Theme.ink)
+                        .buttonStyle(PressStyle())
                     }
 
                     VStack(alignment: .leading, spacing: Space.s1) {
@@ -120,6 +121,8 @@ struct SettingsView: View {
                     infoSection
                 }
                 .padding(Space.s2)
+                // Switching the reminders on or off opens and closes their options smoothly, sections below included.
+                .animation(Motion.spring, value: renewalsOn)
             }
             .scrollDismissesKeyboard(.interactively)
         }

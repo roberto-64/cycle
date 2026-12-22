@@ -24,6 +24,7 @@ struct HomeView: View {
     @State private var dialogName = ""
     /// The monthly total as shown on screen: counts up from 0 when the app opens.
     @State private var shownMonthly: Double = 0
+    @State private var clock = EntranceClock()
 
     /// Opens "Nuovo abbonamento" (the + lives in the tab bar, owned by `RootView`).
     var onAdd: () -> Void = {}
@@ -45,6 +46,7 @@ struct HomeView: View {
         }
         // The back button ("‹ Home") and "Modifica" in the accent colour.
         .tint(accent.color)
+        .environment(\.entranceClock, clock)
     }
 
     private var content: some View {
@@ -362,7 +364,7 @@ struct HomeView: View {
     private var list: some View {
         VStack(spacing: 0) {
             ForEach(Array(sortedSubscriptions.enumerated()), id: \.element.id) { pair in
-                // The first rows arrive one after the other; later ones do not wait.
+                // The first rows arrive one after the other when Home opens; one added later comes in at once.
                 let delay = 0.5 + 0.08 * Double(min(pair.offset, 8))
                 SwipeToDelete(
                     isOpen: openRow == pair.element.persistentModelID,
@@ -375,7 +377,7 @@ struct HomeView: View {
                         detail = pair.element
                     }
                 ) {
-                    SubscriptionRow(subscription: pair.element, delay: delay)
+                    SubscriptionRow(subscription: pair.element)
                 }
                 .popIn(delay: delay)
                 // New rows grow in, deleted rows shrink away, the others slide to fill the gap.

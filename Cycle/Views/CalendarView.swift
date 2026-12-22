@@ -7,13 +7,16 @@ import SwiftData
 /// "Questa settimana", "Questo mese", "Prossimi mesi" (or all of the chosen month).
 struct CalendarView: View {
     @Query(sort: \Subscription.firstPaymentDate) private var subscriptions: [Subscription]
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appAccent) private var accent
 
     /// The month picked in the strip (0 = this month ... 11), or nil for the whole timeline.
     @State private var selectedMonth: Int?
-    @State private var editing: Subscription?
-    /// The bars grow up from the bottom once, when the page appears.
-    @State private var barsShown = false
+    /// The subscription whose page is open: a tap on a renewal opens it, like on Home (build 24; it used to open the
+    /// edit sheet).
+    @State private var detail: Subscription?
+    @State private var clock = EntranceClock()
 
     private let barMaxHeight: CGFloat = 112
     private let pieceGap: CGFloat = 4
@@ -137,6 +140,34 @@ struct CalendarView: View {
     // MARK: Body
 
     var body: some View {
+        NavigationStack {
+            page
+                // The page draws its own title; this one only names the back button ("‹ Calendario").
+                .navigationTitle("Calendario")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $detail) { item in
+                    SubscriptionDetailView(subscription: item, onDelete: { leaveAndDelete($0) })
+                }
+        }
+        .tint(accent.color)
+        .environment(\.entranceClock, clock)
+    }
+
+    /// Leaves the page first, then deletes, so it never shows a subscription that no longer exists (same as Home).
+    private func leaveAndDelete(_ item: Subscription) {
+        detail = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            Haptics.soft(0.6)
+            withAnimation(Motion.spring) {
+                modelContext.delete(item)
+                try? modelContext.save()
+            }
+            AppLog.info("Abbonamento eliminato (calendario)")
+        }
+    }
+
+    private var page: some View {
         let occ = makeOccurrences()
         let total = occ.reduce(0) { $0 + $1.subscription.amountCents }
         return ZStack {
@@ -157,10 +188,6 @@ struct CalendarView: View {
             }
             .tabBarSpace()
         }
-        .sheet(item: $editing) { item in
-            SubscriptionFormView(subscription: item)
-        }
-        .onAppear { barsShown = true }
     }
 
     // MARK: Header
@@ -192,6 +219,8 @@ struct CalendarView: View {
             ForEach(0..<12, id: \.self) { i in
                 Button {
                     Haptics.selection()
+                    // The new list starts at once: the pause before the list is only for when the screen opens.
+                    clock.start = Date.now.addingTimeInterval(-0.25)
                     withAnimation(Motion.spring) {
                         selectedMonth = (selectedMonth == i) ? nil : i
                     }
@@ -242,8 +271,7 @@ struct CalendarView: View {
             }
         }
         // The bars grow up from the floor one after the other, with a bounce.
-        .scaleEffect(x: 1, y: barsShown ? 1 : 0.001, anchor: .bottom)
-        .animation(Motion.bounce?.delay(0.2 + 0.04 * Double(index)), value: barsShown)
+        .modifier(GrowUp(delay: 0.04 * Double(index)))
     }
 
     // MARK: The list under the strip
@@ -286,13 +314,13 @@ struct CalendarView: View {
                 let delay = 0.3 + 0.1 * Double(groupIndex) + 0.06 * Double(min(pair.offset, 8))
                 Button {
                     Haptics.selection()
-                    editing = pair.element.subscription
+                    detail = pair.element.subscription
                 } label: {
                     CalendarRow(subscription: pair.element.subscription,
                                 date: pair.element.date,
                                 days: daysFromToday(pair.element.date))
                 }
-                .buttonStyle(PressStyle(scale: 0.97))
+                .buttonStyle(PressStyle(scale: 0.98))
                 .popIn(delay: delay)
             }
         }

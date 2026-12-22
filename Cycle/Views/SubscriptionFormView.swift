@@ -459,31 +459,34 @@ struct SubscriptionFormView: View {
             if showMore {
                 VStack(alignment: .leading, spacing: 0) {
                     detailField("Prova gratuita") {
-                        Toggle("È una prova gratuita", isOn: $isTrial)
+                        Toggle("È una prova gratuita", isOn: $isTrial.animation(Motion.spring))
                             .toggleStyle(BounceToggleStyle())
                             .font(AppFont.sans(15))
                             .foregroundStyle(Theme.ink)
                         if isTrial {
-                            HStack {
-                                Text("Fine della prova")
-                                    .font(AppFont.sans(15))
-                                    .foregroundStyle(Theme.ink)
-                                Spacer()
-                                DatePicker("", selection: $trialEnd, displayedComponents: .date)
-                                    .labelsHidden()
+                            VStack(alignment: .leading, spacing: Space.s1) {
+                                HStack {
+                                    Text("Fine della prova")
+                                        .font(AppFont.sans(15))
+                                        .foregroundStyle(Theme.ink)
+                                    Spacer()
+                                    DatePicker("", selection: $trialEnd, displayedComponents: .date)
+                                        .labelsHidden()
+                                }
+                                Text("Alla fine della prova")
+                                    .font(AppFont.sans(13))
+                                    .foregroundStyle(Theme.mut)
+                                    .padding(.top, Space.s1)
+                                HStack(spacing: Space.s1) {
+                                    PillButton(title: "Finisce", selected: trialEndsAtEnd) { trialEndsAtEnd = true }
+                                    PillButton(title: "Diventa un abbonamento", selected: !trialEndsAtEnd) { trialEndsAtEnd = false }
+                                }
                             }
-                            Text("Alla fine della prova")
-                                .font(AppFont.sans(13))
-                                .foregroundStyle(Theme.mut)
-                                .padding(.top, Space.s1)
-                            HStack(spacing: Space.s1) {
-                                PillButton(title: "Finisce", selected: trialEndsAtEnd) { trialEndsAtEnd = true }
-                                PillButton(title: "Diventa un abbonamento", selected: !trialEndsAtEnd) { trialEndsAtEnd = false }
-                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
                     detailField("Promemoria") {
-                        Toggle("Avvisami prima del rinnovo", isOn: $reminderEnabled)
+                        Toggle("Avvisami prima del rinnovo", isOn: $reminderEnabled.animation(Motion.spring))
                             .toggleStyle(BounceToggleStyle())
                             .font(AppFont.sans(15))
                             .foregroundStyle(Theme.ink)
@@ -493,6 +496,7 @@ struct SubscriptionFormView: View {
                                     .font(AppFont.sans(15))
                                     .foregroundStyle(Theme.ink)
                             }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
                     detailField("Note") {

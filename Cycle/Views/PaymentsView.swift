@@ -22,6 +22,7 @@ struct PaymentsView: View {
     @State private var amountFor: Payment?
     /// True when that payment is in "Da confermare" (it stays there once confirmed); false for the history below.
     @State private var amountKeepsRow = false
+    @State private var clock = EntranceClock()
 
     private var calendar: Calendar { .current }
     private var today: Date { calendar.startOfDay(for: Date.now) }
@@ -109,6 +110,7 @@ struct PaymentsView: View {
             }
             .tabBarSpace()
         }
+        .environment(\.entranceClock, clock)
         .sheet(item: $amountFor) { payment in
             PaymentAmountSheet(payment: payment) {
                 if amountKeepsRow { stay.insert(payment.persistentModelID) }
@@ -346,7 +348,8 @@ private struct PaymentRowView: View {
 
     var body: some View {
         holdWrapped(rowBody)
-            .scaleEffect(pop ? 1.03 : (pressing && !confirmed ? 0.985 : 1))
+            // Squashes under the finger: a little while it fills up, like any other row when a tap only opens the amount.
+            .scaleEffect(pop ? 1.03 : (pressing ? (confirmed ? 0.98 : 0.985) : 1))
             .animation(Motion.press, value: pressing)
             .onChange(of: confirmed) { _, now in
                 // Confirmation taken back: the fill drains away.
@@ -373,7 +376,13 @@ private struct PaymentRowView: View {
                                     perform: finishHold,
                                     onPressingChanged: pressChanged)
         } else if let onTap {
-            content.onTapGesture { onTap() }
+            content
+                .onTapGesture { onTap() }
+                // Never completes: it is only here so the row squashes while it is touched (build 24).
+                .onLongPressGesture(minimumDuration: 60, maximumDistance: 12, perform: {},
+                                    onPressingChanged: { down in
+                                        withAnimation(Motion.press) { pressing = down }
+                                    })
         } else {
             content
         }
@@ -470,9 +479,10 @@ private struct PaymentRowView: View {
 
     private func pressChanged(_ down: Bool) {
         if down {
+            withAnimation(Motion.press) { pressing = true }
+            // Already confirmed: nothing to fill, the row only answers the touch.
             guard !confirmed else { return }
             completed = false
-            withAnimation(Motion.press) { pressing = true }
             withAnimation(.linear(duration: holdTime)) { progress = 1 }
             startBuzz()
         } else {
@@ -628,18 +638,21 @@ private struct PaymentAmountSheet: View {
     private func save() {
         guard let cents else { return }
         let changePrice = differs && updatePrice
-        payment.amountCents = cents
-        if !payment.isPaid {
-            payment.isPaid = true
-            payment.paidDate = Date.now
-        }
-        if changePrice, let sub = payment.subscription {
-            sub.amountCents = cents
+        // First, so the row knows to stay where it is; then the row fills up like after a hold.
+        onConfirmed()
+        withAnimation(Motion.snap) {
+            payment.amountCents = cents
+            if !payment.isPaid {
+                payment.isPaid = true
+                payment.paidDate = Date.now
+            }
+            if changePrice, let sub = payment.subscription {
+                sub.amountCents = cents
+            }
         }
         try? modelContext.save()
         // A new price moves today's waiting payment with it (earlier waiting ones keep theirs).
         PaymentService.sync(modelContext)
-        onConfirmed()
         Haptics.success()
         AppLog.info(changePrice ? "Pagamento confermato con un nuovo prezzo" : "Pagamento confermato con importo scelto")
         dismiss()

@@ -4,8 +4,8 @@ import SwiftUI
 /// name and details, amount, and when it renews. Renewals within a week get a coloured tag.
 struct SubscriptionRow: View {
     let subscription: Subscription
-    /// Seconds to wait before the ring draws (rows arrive one after the other).
-    var delay: Double = 0
+    /// The ring draws a moment after the row has arrived.
+    @Environment(\.entrance) private var entrance
 
     @State private var ringShown = false
     @State private var wiggle = false
@@ -69,9 +69,9 @@ struct SubscriptionRow: View {
             Hairline()
         }
         .contentShape(Rectangle())
-        .onAppear {
-            guard !ringShown else { return }
-            withAnimation(Motion.bounce?.delay(delay + 0.2)) { ringShown = true }
+        .onChange(of: entrance.shown, initial: true) { _, now in
+            guard now, !ringShown else { return }
+            withAnimation(Motion.bounce?.delay(entrance.delay + 0.2)) { ringShown = true }
         }
     }
 

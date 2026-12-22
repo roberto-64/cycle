@@ -16,6 +16,7 @@ struct SubscriptionDetailView: View {
     var onStopped: () -> Void = {}
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.appAccent) private var accent
 
     @State private var editing = false
@@ -24,11 +25,23 @@ struct SubscriptionDetailView: View {
     @State private var confirmDelete = false
     @State private var confirmRestart = false
     @State private var ringShown = false
+    @State private var clock = EntranceClock()
 
     private var calendar: Calendar { .current }
     private var today: Date { calendar.startOfDay(for: Date.now) }
 
     var body: some View {
+        // This page can be open under two tabs (Home and Calendario). If the subscription is deleted from the other one,
+        // or replaced by a restored backup, there is nothing left to read: show an empty page and go back.
+        if subscription.modelContext == nil {
+            Theme.bg.ignoresSafeArea()
+                .onAppear { dismiss() }
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             ScrollView {
@@ -79,6 +92,7 @@ struct SubscriptionDetailView: View {
         } message: {
             Text(restartMessage)
         }
+        .environment(\.entranceClock, clock)
         .onAppear {
             guard !ringShown else { return }
             withAnimation(Motion.bounce?.delay(0.25)) { ringShown = true }
@@ -289,6 +303,7 @@ struct SubscriptionDetailView: View {
                     .foregroundStyle(Theme.mut)
             }
             .padding(.bottom, Space.s1)
+            .popIn(delay: 0.2)
 
             if items.isEmpty {
                 Text("Nessun pagamento ancora.")
@@ -297,20 +312,23 @@ struct SubscriptionDetailView: View {
                     .padding(.vertical, Space.s2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Hairline() }
+                    .popIn(delay: 0.26)
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { pair in
-                historyRow(pair.element)
-                // The price changed between this payment and the one before it (both confirmed).
-                if pair.offset + 1 < items.count {
-                    let older = items[pair.offset + 1]
-                    if pair.element.isPaid && older.isPaid && older.amountCents != pair.element.amountCents {
-                        priceChange(from: older.amountCents, to: pair.element.amountCents)
+                VStack(spacing: 0) {
+                    historyRow(pair.element)
+                    // The price changed between this payment and the one before it (both confirmed).
+                    if pair.offset + 1 < items.count {
+                        let older = items[pair.offset + 1]
+                        if pair.element.isPaid && older.isPaid && older.amountCents != pair.element.amountCents {
+                            priceChange(from: older.amountCents, to: pair.element.amountCents)
+                        }
                     }
                 }
+                .popIn(delay: 0.26 + 0.06 * Double(min(pair.offset, 8)))
             }
         }
         .padding(.top, Space.s4)
-        .popIn(delay: 0.2)
     }
 
     private func historyRow(_ payment: Payment) -> some View {
@@ -555,12 +573,15 @@ struct PauseSheet: View {
     private func pause() {
         let calendar = Calendar.current
         Haptics.soft(0.6)
-        subscription.isPaused = true
+        var end: Date?
         if byDate {
             let day = max(calendar.startOfDay(for: until), tomorrow)
-            subscription.pauseUntil = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
-        } else {
-            subscription.pauseUntil = nil
+            end = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+        }
+        // With the spring, like Interrompi and Riprendi.
+        withAnimation(Motion.spring) {
+            subscription.isPaused = true
+            subscription.pauseUntil = end
         }
         try? modelContext.save()
         PaymentService.sync(modelContext)

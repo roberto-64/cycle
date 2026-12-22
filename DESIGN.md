@@ -170,7 +170,7 @@ No other radii. Tiny decorations are outside this rule: the confetti pieces (3) 
 ### Calendario (redesigned 12 Nov 2026: a timeline, not a month grid, because with few subscriptions most months would be empty; built in build 9)
 - Title "Calendario" (serif 32) and under it "Prossimi 12 mesi · € total".
 - **12-month strip:** twelve bars, one per month starting from the current one, as high as that month's total, stacked in category colours. Same style as the Home bar: flat pieces, radius 6, 4 gap, very soft neutral shadow (black 10%, blur 3, y 2; too strong a shadow hid the gaps). Yearly subscriptions show up as spikes. Month name (11, `mut`) under each bar. Tap a month: the others fade to 30%, a dot marks it, and the list shows only that month's renewals; tap it again to go back.
-- **List below:** with no month chosen, each subscription's next renewal in date order, grouped as "Questa settimana", "Questo mese", "Prossimi mesi" (group title serif 22, with the group total and count at the right). With a month chosen: "Gennaio 2027" and all its renewals, or "Nessun rinnovo / Niente da pagare in questo mese." when empty.
+- **List below:** with no month chosen, each subscription's next renewal in date order, grouped as "Questa settimana", "Questo mese", "Prossimi mesi" (group title serif 22, with the group total and count at the right). **A tap on a renewal opens the subscription's detail page** (build 24, back button "‹ Calendario"; it used to open the edit sheet). With a month chosen: "Gennaio 2027" and all its renewals, or "Nessun rinnovo / Niente da pagare in questo mese." when empty.
 - **Row:** day number (serif 22) over the month (11, caps, `mut`), a 40 pastel circle with the category icon, name (serif 17) with "Categoria · ogni mese/anno", amount at the right with "tra N giorni" under it.
 - Motion like Home: bars grow up with a bounce one after the other, rows pop in one after the other, each page plays its entrance once: Home when the app starts, the others the first time you open them (never again when you come back). A month grid (switch Elenco / Mese) can be added later if it is missed.
 
@@ -187,7 +187,7 @@ Counts only **confirmed** payments, by their due date. Interrupted subscriptions
 - **"Il tuo <anno>" (build 21):** see its own section below. Its button sits under the period buttons: whenever a year is picked, and on every period in December and January.
 - **In breve** (2-column `tag` cards): Costo al giorno, Costo all'anno, Mensili · annuali (counts and the share of spending that is annual), **Da quando usi Cycle** (all-time confirmed total, "da novembre 2026"), Mese più caro (in the period), Addebito più grande (name · day).
 - Left out on purpose: paid-vs-due comparison and a "Variazione" tile (yearly renewals skew any cash comparison month to month).
-- Motion: title, period buttons, tiles and each section pop in one after the other, once (the first time the tab is opened).
+- Motion: title, period buttons, tiles and each section pop in one after the other, once. In Per categoria and Abbonamenti più cari every row pops in by itself when it is scrolled to, then its bar runs out from the left (build 24).
 - Numbers never wrap (`€ 178,91` stays on one line).
 
 ### Il tuo <anno> (build 21, 17 Dec 2026)
@@ -224,7 +224,7 @@ A year in review, opened from Statistiche. The button shows **whenever a year is
 - **Storico pagamenti** (serif 22, total at the right): payments up to today, newest first: day (serif 22) over month (11 `mut`, capitals), amount (serif 17) over "Confermato" / "Da confermare" (13 `mut`), a filled accent tick or an empty ring (24). When the price changed between two confirmed payments, a small centred pill sits between them: "12,99 → 13,99" (13 `mut`, `tag` fill, radius 8, arrow icon).
 - **Actions** (flat rows, icon 20 + word 15): **Metti in pausa** (`pause.circle`) or **Riprendi** (`play.circle`) when paused, or **Riattiva** (`arrow.uturn.backward.circle`) when interrupted; **Interrompi** (`stop.circle`); **Elimina abbonamento** (trash, red). Each asks first: pause with its sheet, the others with a dialog ("Riprendere «Netflix»?" / "Oggi è un pagamento, poi ogni 17 del mese."; Interrompi and Elimina as on Home). Elimina leaves the page first, then deletes.
 - **Metti in pausa (sheet, 32 corners, 300 high):** "Metti in pausa Netflix" (serif 22), pills **Finché non lo riprendo** (default) / **Fino al…**; with a date: "Riprende il" and a date picker (tomorrow or later); "Metti in pausa" (primary button). Paused: stays in the Home list as "In pausa", out of totals, no new payments or reminders. **Riprendi, and a pause reaching its date, restart it from that day:** that day is a payment, then every cycle from there. Past payments are never changed.
-- Motion: the blocks pop in one after the other; the ring draws with the bounce.
+- Motion: the blocks pop in one after the other, the history row by row as it is scrolled to (build 24); the ring draws with the bounce.
 
 ### Impostazioni
 - A sheet with 32 top corners (see Radius), about **94%** of the screen high (build 20), never full height: at full height the iPhone shrinks Home behind it into a card with small corners, which clashed with the 32 ones. Content scrolls.
@@ -240,7 +240,7 @@ See Empty states.
 
 ## Components
 
-- **Every button reacts when pressed** (build 19): it squashes and springs back with `Motion.press` (`PressStyle`; rows 0.98, pills 0.94, colour dots 0.85). None only dims, none does nothing.
+- **Every button reacts when pressed** (build 19): it squashes and springs back with `Motion.press` (`PressStyle`; rows 0.98, pills 0.94, colour dots 0.85). None only dims, none does nothing. A confirmed payment in Pagamenti squashes too, since a tap opens its amount (build 24).
 - **Primary button:** accent fill, `btnFg` text, 17 semibold, height 48, 24 radius, full width in sheets; squashes to 0.96 when pressed.
 - **Secondary button:** no fill, thin `line` border, `ink` text, same size.
 - **Chip / segmented:** `tag` fill, 24 radius; the selected one is accent fill with `btnFg` text.
@@ -292,6 +292,8 @@ Every list has one. Layout: centred, simple line icon (44 pt, `mut`), a serif 22
 
 - Springs only for UI changes: `.spring(response: 0.35, dampingFraction: 0.85)` for everyday changes; no linear or ease-in-out. Two exceptions: **counting a number up** uses a plain ease-out (it must land exactly on the value without passing it), and Reduce Motion (below).
 - **Springy and bouncy on purpose (12 Nov 2026):** things arriving on screen jump up with a bounce (`Motion.bounce`, response 0.6, damping 0.62), one after the other (about 0.08 s apart). The category bar glides open from the left with a spring that does NOT overshoot (`Motion.glide`; an overshoot stretched it past the screen edge); the ring on each row draws with the same spring. Buttons and rows squash when pressed and spring back with a wobble (`Motion.press`, damping 0.5); the + also spins 135°. A "tra 5 giorni" style tag wiggles once every few seconds.
+- **Entrances wait to be seen (build 24, 22 Dec 2026):** a block pops in only when its top edge is on screen; what is further down waits until it is scrolled to. The one-after-the-other delays count from the moment the screen starts to arrive, so something added, or shown because a month or a period was picked, comes in at once, with no empty pause. A ring or a bar inside a block starts after its own block (`popIn`, `EntranceClock`, `GrowUp` in `Theme.swift`). With VoiceOver on nothing waits, so everything can be read.
+- **Nothing jumps (build 24):** a change of state on screen (paused, confirmed, options opened by a switch) always moves with a spring, never in one step.
 - Tab change, filter change, sort change: cross-fade with the spring.
 - Sheets use the system presentation.
 - Haptics, as the app has them (confirmed 15 Dec 2026). **Nothing else vibrates**: a new vibration is added here first.

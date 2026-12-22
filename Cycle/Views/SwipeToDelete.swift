@@ -75,7 +75,7 @@ struct SwipeToDelete<Content: View>: View {
 
     var body: some View {
         Button { handleTap() } label: { content() }
-            .buttonStyle(PressStyle(scale: 0.97))
+            .buttonStyle(PressStyle(scale: 0.98))
             .offset(x: offset)
             .background(alignment: .trailing) { deletePanel }
             // The bridge is laid on the row's own (unmoved) frame, so it always knows where the row is.

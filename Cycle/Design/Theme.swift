@@ -131,6 +131,12 @@ extension Text {
 enum Motion {
     static var reduced: Bool { UIAccessibility.isReduceMotionEnabled }
 
+    /// Something counts as "on screen" when its top edge is above this line (the tab bar covers about the last 100 pt).
+    static var revealLine: CGFloat { UIScreen.main.bounds.height - 130 }
+
+    /// Nothing waits to be scrolled to: with Reduce Motion there is no entrance, and VoiceOver must find everything.
+    static var showsAtOnce: Bool { reduced || UIAccessibility.isVoiceOverRunning }
+
     /// The one everyday spring. Off when Reduce Motion is on.
     static var spring: Animation? {
         reduced ? nil : .spring(response: 0.35, dampingFraction: 0.85)
@@ -175,19 +181,94 @@ enum Motion {
     }
 }
 
-/// Everything that arrives on screen jumps up with a bounce, one after the other (`delay`).
+/// What a view inside a `popIn` block needs to know to play along (a ring that draws, a bar that grows): whether the
+/// block has started to arrive, and how long that start waits. Outside a `popIn` block: already there.
+struct Entrance: Equatable {
+    var shown = true
+    var delay: Double = 0
+}
+
+private struct EntranceKey: EnvironmentKey {
+    static let defaultValue = Entrance()
+}
+
+/// Remembers when a screen started to arrive: the moment its first `popIn` block played. The `delay` of every block counts
+/// from there, so the pieces arrive one after the other when the screen opens, while something added or scrolled to
+/// later does not wait at all (build 24). Each screen keeps its own.
+final class EntranceClock {
+    var start: Date?
+}
+
+private struct EntranceClockKey: EnvironmentKey {
+    static let defaultValue: EntranceClock? = nil
+}
+
+extension EnvironmentValues {
+    var entrance: Entrance {
+        get { self[EntranceKey.self] }
+        set { self[EntranceKey.self] = newValue }
+    }
+
+    var entranceClock: EntranceClock? {
+        get { self[EntranceClockKey.self] }
+        set { self[EntranceClockKey.self] = newValue }
+    }
+}
+
+/// Everything that arrives on screen jumps up with a bounce, one after the other (`delay`), and only when it is really
+/// on screen: what is further down waits until it is scrolled to (build 24; it used to play unseen).
 struct PopIn: ViewModifier {
     let delay: Double
+    @Environment(\.entranceClock) private var clock
     @State private var shown = false
+    /// The delay it really waited (see `EntranceClock`).
+    @State private var waited: Double = 0
 
     func body(content: Content) -> some View {
         content
+            .environment(\.entrance, Entrance(shown: shown, delay: waited))
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown ? 1 : 0.9)
             .offset(y: shown ? 0 : 36)
-            .onAppear {
-                guard !shown else { return }
-                withAnimation(Motion.bounce?.delay(delay)) { shown = true }
+            // Measured on the resting place, not on the moving content. Gone once it has played.
+            .background {
+                if !shown {
+                    GeometryReader { geo in
+                        Color.clear
+                            .onChange(of: geo.frame(in: .global).minY < Motion.revealLine, initial: true) { _, near in
+                                if near || Motion.showsAtOnce { enter() }
+                            }
+                    }
+                }
+            }
+    }
+
+    private func enter() {
+        guard !shown else { return }
+        let start = clock?.start ?? Date.now
+        clock?.start = start
+        waited = max(0, delay - Date.now.timeIntervalSince(start))
+        withAnimation(Motion.bounce?.delay(waited)) { shown = true }
+    }
+}
+
+/// A bar that grows up from the floor with a bounce, together with the `popIn` block it is in.
+struct GrowUp: ViewModifier {
+    /// Extra wait after the block (bars grow one after the other).
+    var delay: Double
+    @Environment(\.entrance) private var entrance
+    @State private var grown = false
+    @State private var base: Double = 0
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(x: 1, y: grown ? 1 : 0.001, anchor: .bottom)
+            .animation(Motion.bounce?.delay(base + delay), value: grown)
+            .onChange(of: entrance.shown, initial: true) { old, now in
+                guard now, !grown else { return }
+                // A bar added to a chart that is already there (another period) does not wait for the block again.
+                base = old == now ? 0 : entrance.delay + 0.15
+                grown = true
             }
     }
 }
