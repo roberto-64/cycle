@@ -143,7 +143,9 @@ struct StatisticsView: View {
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .padding(.top, Space.s2)
-        .transition(.scale(scale: 0.97).combined(with: .opacity))
+        // Between the pills (0.05) and the tiles (0.1). It plays both when the page opens and when the button turns up
+        // later because a year was picked (build 24; a transition only covered the second case).
+        .popIn(delay: 0.08)
     }
 
     private func periodButtons(_ stats: StatsSnapshot) -> some View {

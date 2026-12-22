@@ -2,7 +2,7 @@
 
 Read this file first, then read `DESIGN.md` in full before touching any UI. **`DESIGN.md` holds every design detail; this file holds the project, the decisions and the status.** If the two ever seem to disagree on a design point, `DESIGN.md` wins: fix this file.
 
-Snapshot of 22 Dec 2026, build 23 (the full rewrite was on 15 Dec, build 20).
+Snapshot of 22 Dec 2026, build 24 (the full rewrite was on 15 Dec, build 20).
 
 ---
 
@@ -106,6 +106,8 @@ Build 19 (15 Dec 2026) did the design clean-up and the Apple-design review: Stat
 **Build 22 (17 Dec 2026)** fixed the first bug found in build 21: on Home and Statistiche the list ran under the tab bar with no room at the bottom (the NavigationStack added in build 21 ignored the tab bar's safe-area inset). The tab bar now floats over the screens and every scrolling screen leaves room for it with `tabBarSpace()` (in `CycleTabBar.swift`): **any new scrolling screen must call it too.** Build 22 also opens "Il tuo <anno>" outside December and January (asked 17 Dec 2026, chosen from three options with a preview): the button appears whenever a year is picked with the year pill, for any year; a running year says "finora".
 
 **Build 23 (19 Dec 2026)** fixed the Home list order: a subscription with no charge left (its last payment made, "finisce il 13 gen") sorted as "never" and fell to the bottom; it now sorts by its end day (`listDay()` in `SubscriptionDisplay.swift`). It also adds the 31 December notification "Il tuo <anno> è pronto!" (22 Dec 2026), which opens the year page when tapped (`rescheduleYearReview` and `YearReviewLink` in `Notifier.swift`). And it **rebuilds the "Il tuo <anno>" page** with ideas from the yearly recap in the user's Scoot app (`YearReviewView.swift`: `YearReviewView` runs the show, `YearReviewContent` is shared by the screen and the shared picture, `YearReview` has the numbers). `NSPhotoLibraryAddUsageDescription` in `project.yml` is needed for "Salva immagine": without it iOS leaves the option out of the share sheet (seen in Scoot, fixed there in its build 35). To check on the phone: the show and its vibration, tapping the ring, tiles springing in while scrolling, Condividi and Salva immagine, and before 31 December that Cycle has been opened once after installing (the notification is planned then).
+
+**Build 24 (22 Dec 2026, in preparation)** collects what the user finds while testing build 23. So far: the "Il tuo <anno>" button in Statistiche springs in with the rest of the page, and the app file carries the build number (`Cycle-24.ipa`).
 
 Nothing else is scheduled: the user picks from Not built yet.
 
