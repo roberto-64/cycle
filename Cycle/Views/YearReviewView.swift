@@ -202,6 +202,12 @@ private struct YearReviewContent: View {
     var still = false
     var onTapRing: () -> Void = {}
 
+    /// The subscription rows come in one at a time: how many have been scrolled to, how many are in, and when the
+    /// last one started.
+    @State private var rowsSeen = 0
+    @State private var rowsIn = 0
+    @State private var lastRowIn = Date.distantPast
+
     var body: some View {
         VStack(spacing: 0) {
             title
@@ -353,13 +359,43 @@ private struct YearReviewContent: View {
                     .modifier(RiseIn(shown: on))
             }
             ForEach(review.lines) { line in
-                reveal { on in
-                    subscriptionRow(line, share: CGFloat(line.cents) / CGFloat(top), on: on)
-                }
+                subscriptionRow(line, share: CGFloat(line.cents) / CGFloat(top), on: still || rowsIn > line.id)
+                    .background {
+                        if !still {
+                            GeometryReader { geo in
+                                Color.clear
+                                    .onChange(of: geo.frame(in: .global).minY < UIScreen.main.bounds.height - 130, initial: true) { _, near in
+                                        if near { rowsSeen = max(rowsSeen, line.id + 1) }
+                                    }
+                            }
+                        }
+                    }
             }
+        }
+        .task(id: stage.finished ? rowsSeen : 0) { await bringRowsIn() }
+    }
+
+    /// Lets in the rows that have been scrolled to, one after the other, never two together (build 24).
+    @MainActor
+    private func bringRowsIn() async {
+        guard !still, stage.finished else { return }
+        if Motion.reduced {
+            rowsIn = review.lines.count
+            return
+        }
+        // A little quicker with a long list.
+        let gap = min(0.28, 2.4 / Double(max(1, review.lines.count)))
+        while rowsIn < rowsSeen {
+            let wait = gap - Date.now.timeIntervalSince(lastRowIn)
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            // Scrolled further meanwhile: a new round has taken over.
+            if Task.isCancelled { return }
+            lastRowIn = Date.now
+            rowsIn += 1
         }
     }
 
+    /// The row springs up, its icon pops, then the bar runs out from the left while the amount counts up with it.
     private func subscriptionRow(_ line: YearReview.Line, share: CGFloat, on: Bool) -> some View {
         HStack(alignment: .top, spacing: Space.s2) {
             Image(systemName: line.symbol)
@@ -367,6 +403,8 @@ private struct YearReviewContent: View {
                 .foregroundStyle(line.ink)
                 .frame(width: 40, height: 40)
                 .background(line.color.opacity(0.7), in: Circle())
+                .scaleEffect(on ? 1 : 0.3)
+                .animation(Motion.bounce?.delay(0.1), value: on)
             VStack(alignment: .leading, spacing: Space.s1) {
                 HStack(spacing: Space.s1) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -379,26 +417,30 @@ private struct YearReviewContent: View {
                             .foregroundStyle(Theme.mut)
                     }
                     Spacer(minLength: Space.s1)
-                    Text(Money.string(Double(line.cents)))
-                        .serif(17)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
+                    HStack(spacing: Space.s0) {
+                        Text("€").serif(17)
+                        CountingNumber(value: on ? Double(line.cents) : 0, size: 17)
+                            .animation(Motion.reduced ? nil : .easeOut(duration: 0.7).delay(0.3), value: on)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
                 }
                 GeometryReader { geo in
                     RoundedRectangle(cornerRadius: Radius.bar, style: .continuous)
                         .fill(line.color)
-                        .frame(width: max(6, geo.size.width * share))
-                        .scaleEffect(x: on ? 1 : 0.001, y: 1, anchor: .leading)
-                        .animation(Motion.glide?.delay(0.12), value: on)
+                        .frame(width: on ? max(6, geo.size.width * share) : 0)
+                        .animation(Motion.glide?.delay(0.3), value: on)
                 }
                 .frame(height: 6)
             }
         }
         .padding(.vertical, Space.s2)
         .overlay(alignment: .top) { Hairline() }
-        .modifier(RiseIn(shown: on))
-        .accessibilityElement(children: .combine)
+        // The row moves as one block, bar included.
+        .geometryGroup()
+        .modifier(RiseIn(shown: on, from: 54))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(line.name), \(Money.string(Double(line.cents))), \(line.count == 1 ? "1 pagamento" : "\(line.count) pagamenti")")
     }
 
     // MARK: Tiles
