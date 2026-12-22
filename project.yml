@@ -30,6 +30,8 @@ targets:
         # Makes Cycle's Documents folder (the automatic backups) visible in Files > Sul mio iPhone > Cycle.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Without this text iOS leaves "Salva immagine" out of the share sheet (the picture of Il tuo <anno>).
+        NSPhotoLibraryAddUsageDescription: "Per salvare l'immagine del tuo anno nelle tue foto."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.cycle

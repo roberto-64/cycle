@@ -1,41 +1,34 @@
 import SwiftUI
 import SwiftData
 
-/// "Il tuo 2026" (build 21): the year in subscriptions, one scrolling page opened from Statistiche.
+/// "Il tuo 2026" (build 21, rebuilt in build 23 with ideas from Scoot's yearly recap): the year in subscriptions, one
+/// scrolling page opened from Statistiche, or by tapping the 31 December notification.
 /// The button shows whenever a year is picked with the year pill (any month, any year; build 22), and in December
 /// and January on every period (January looks back at the year before). A year still running says "finora".
-/// - A big ring drawn exactly like the app icon (tools/icon/make_icon.py): one piece per category, 6° gaps, straight
-///   cuts towards the centre, corners rounded by 12% of the ring's width. The pieces pop into place one by one, and
-///   the amount in the middle counts up.
-/// - Category chips in their pastel colours.
-/// - Neutral tiles (in Cycle a pastel colour always means a category, so the tiles stay grey and colour appears only
-///   where it means one): Mese più caro (with the 12 months in category colours), Abbonamento più caro, Prezzi
-///   aumentati, Risparmiato, Prove finite, Aggiunti · interrotti.
+/// - The opening show: the title springs in word by word, then the ring is built one category at a time, and each
+///   piece adds its amount to the total in the middle as it lands. Tapping the ring plays it again.
+/// - The rest springs in as it is scrolled to. With Reduce Motion everything is simply in place.
+/// - "Condividi" makes one long picture of the whole page.
 struct YearReviewView: View {
     let review: YearReview
 
-    @State private var shown = false
-    @State private var shownSpent: Double = 0
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appAccent) private var accent
+    @State private var stage = YearStage()
+    @State private var show: Task<Void, Never>?
+    @State private var played = false
+    @State private var shareItem: ShareItem?
+    @State private var shareFailed = false
 
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    Text(review.title)
-                        .serif(32)
-                        .foregroundStyle(Theme.ink)
-                    Text(review.subtitle)
-                        .font(AppFont.sans(13))
-                        .foregroundStyle(Theme.mut)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, Space.s0)
-                    ring
-                        .padding(.top, Space.s2)
-                        .padding(.bottom, Space.s2)
-                    chips
-                        .padding(.bottom, Space.s3)
-                    tiles
+                    YearReviewContent(review: review, stage: stage, onTapRing: replay)
+                    Button("Condividi") { share() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .padding(.top, Space.s4)
                 }
                 .padding(.horizontal, Space.s2)
                 .padding(.bottom, Space.s6)
@@ -43,15 +36,217 @@ struct YearReviewView: View {
             .tabBarSpace()
         }
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            guard !shown else { return }
-            shown = true
-            withAnimation(Motion.count) { shownSpent = Double(review.spentCents) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { share() } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Condividi")
+            }
         }
+        .onAppear {
+            guard !played else { return }
+            played = true
+            play(opening: true)
+        }
+        .onDisappear {
+            // Left half way: everything is in place when the page is seen again.
+            show?.cancel()
+            stage = .complete(review)
+        }
+        .sheet(item: $shareItem) { item in
+            ShareSheet(url: item.url)
+                .presentationDetents([.medium, .large])
+        }
+        .alert("Impossibile creare l’immagine", isPresented: $shareFailed) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    // MARK: The show
+
+    private func replay() {
+        guard stage.finished, !Motion.reduced else { return }
+        play(opening: false)
+    }
+
+    private func play(opening: Bool) {
+        show?.cancel()
+        guard !Motion.reduced else {
+            stage = .complete(review)
+            return
+        }
+        let segments = review.segments
+        // Quicker when there are many categories, so the show never drags.
+        let step = min(0.62, max(0.2, 1.7 / Double(max(1, segments.count))))
+        show = Task { @MainActor in
+            func wait(_ seconds: Double) async -> Bool {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                return !Task.isCancelled
+            }
+            if opening {
+                stage.titleIn = true
+                guard await wait(0.42) else { return }
+            } else {
+                // The pieces fly off, then come back one by one. What is below stays in place.
+                stage.landed = 0
+                withAnimation(Motion.spring) { stage.spent = 0 }
+                guard await wait(0.3) else { return }
+            }
+            var total = 0
+            for (index, segment) in segments.enumerated() {
+                total += segment.cents
+                stage.landed = index + 1
+                withAnimation(.easeOut(duration: step + 0.12)) { stage.spent = Double(total) }
+                Haptics.pattern([(.rigid, min(1, 0.45 + 0.1 * CGFloat(index)), 0)])
+                guard await wait(step) else { return }
+            }
+            stage.finished = true
+            stage.pop = true
+            Haptics.boing()
+            guard await wait(0.14) else { return }
+            stage.pop = false
+        }
+    }
+
+    // MARK: Share
+
+    /// One long picture of the whole page, in the look (light or dark) the app has now.
+    @MainActor
+    private func share() {
+        Haptics.selection()
+        let card = YearReviewContent(review: review, stage: .complete(review), still: true)
+            .padding(.horizontal, Space.s2)
+            .padding(.vertical, Space.s4)
+            .frame(width: 390)
+            .background(Theme.bg)
+            .environment(\.colorScheme, scheme)
+            .environment(\.appAccent, accent)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Cycle \(review.year).png")
+        guard let data = renderer.uiImage?.pngData(), (try? data.write(to: url, options: .atomic)) != nil else {
+            AppLog.error("Immagine dell'anno non creata")
+            shareFailed = true
+            return
+        }
+        shareItem = ShareItem(url: url)
+    }
+}
+
+/// How far the opening show has got.
+private struct YearStage {
+    var titleIn = false
+    /// How many pieces of the ring are in place.
+    var landed = 0
+    /// The amount in the middle, in cents.
+    var spent: Double = 0
+    /// The ring is complete: what is below may spring in.
+    var finished = false
+    /// The amount swells for a moment when the last piece has landed.
+    var pop = false
+
+    static func complete(_ review: YearReview) -> YearStage {
+        YearStage(titleIn: true, landed: review.segments.count, spent: Double(review.spentCents), finished: true)
+    }
+}
+
+/// Springs up into place when `shown` becomes true.
+private struct RiseIn: ViewModifier {
+    var shown: Bool
+    var delay: Double = 0
+    var from: CGFloat = 34
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: shown ? 0 : from)
+            .scaleEffect(shown ? 1 : 0.96)
+            .opacity(shown ? 1 : 0)
+            .animation(Motion.bounce?.delay(delay), value: shown)
+    }
+}
+
+/// Tells its content when it has been scrolled into view (and `ready` is true). Stays true from then on, also when
+/// the ring is played again. With `still` it is true from the start (the shared picture).
+private struct Reveal<Content: View>: View {
+    var still: Bool
+    var ready: Bool
+    @ViewBuilder var content: (Bool) -> Content
+    @State private var seen = false
+    @State private var opened = false
+
+    var body: some View {
+        content(still || opened)
+            .background {
+                if !still {
+                    GeometryReader { geo in
+                        // The tab bar covers about the last 100 pt of the screen.
+                        Color.clear
+                            .onChange(of: geo.frame(in: .global).minY < UIScreen.main.bounds.height - 130, initial: true) { _, near in
+                                if near {
+                                    seen = true
+                                    if ready { opened = true }
+                                }
+                            }
+                    }
+                }
+            }
+            .onChange(of: ready, initial: true) { _, now in
+                if now && seen { opened = true }
+            }
+    }
+}
+
+/// Everything on the page: shared by the screen and by the picture made with "Condividi" (`still`).
+private struct YearReviewContent: View {
+    let review: YearReview
+    var stage: YearStage
+    var still = false
+    var onTapRing: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 0) {
+            title
+            Text(review.subtitle)
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+                .multilineTextAlignment(.center)
+                .padding(.top, Space.s0)
+            ring
+                .padding(.vertical, Space.s2)
+            chips
+            subscriptionList
+            tiles
+                .padding(.top, Space.s3)
+            if !review.moments.isEmpty { momentsList }
+        }
+    }
+
+    private func reveal<C: View>(@ViewBuilder _ content: @escaping (Bool) -> C) -> some View {
+        Reveal(still: still, ready: stage.finished, content: content)
+    }
+
+    // MARK: Title
+
+    /// Word by word, so each one can spring in. The picture is the user's own, so it says "Il mio".
+    private var title: some View {
+        let text = still ? review.title.replacingOccurrences(of: "Il tuo", with: "Il mio") : review.title
+        let words = text.split(separator: " ").map(String.init)
+        return HStack(spacing: Space.s1) {
+            ForEach(Array(words.enumerated()), id: \.offset) { pair in
+                Text(pair.element)
+                    .serif(32)
+                    .foregroundStyle(Theme.ink)
+                    .modifier(RiseIn(shown: stage.titleIn, delay: 0.09 * Double(pair.offset)))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Ring
 
+    /// Drawn exactly like the app icon (tools/icon/make_icon.py): one piece per category, 6° gaps, straight cuts
+    /// towards the centre, corners rounded by 12% of the ring's width.
     private var ring: some View {
         let segments = review.segments
         let total = max(1, segments.reduce(0) { $0 + $1.cents })
@@ -68,6 +263,7 @@ struct YearReviewView: View {
                 let start = starts[pair.offset]
                 let sweep = free * Double(pair.element.cents) / Double(total)
                 let sector = IconRingSector(start: start, end: start + sweep)
+                let landed = stage.landed > pair.offset
                 sector
                     .fill(pair.element.color)
                     // The rounded corners: a line as wide as two corner radii, drawn along the edge.
@@ -76,10 +272,10 @@ struct YearReviewView: View {
                                       style: StrokeStyle(lineWidth: IconRingSector.cornerWidth(size: 260),
                                                          lineJoin: .round))
                     }
-                    .scaleEffect(shown ? 1 : 0.55)
-                    .rotationEffect(.degrees(shown ? 0 : -25))
-                    .opacity(shown ? 1 : 0)
-                    .animation(Motion.bounce?.delay(0.12 + 0.09 * Double(pair.offset)), value: shown)
+                    .scaleEffect(landed ? 1 : 0.55)
+                    .rotationEffect(.degrees(landed ? 0 : -25))
+                    .opacity(landed ? 1 : 0)
+                    .animation(Motion.bounce, value: landed)
             }
             VStack(spacing: 0) {
                 Text("Speso")
@@ -89,119 +285,235 @@ struct YearReviewView: View {
                     Text("€")
                         .serif(22)
                         .foregroundStyle(Theme.mut)
-                    CountingEuros(value: shownSpent, size: 44)
+                    CountingEuros(value: stage.spent, size: 44)
                         .foregroundStyle(Theme.ink)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .scaleEffect(stage.pop ? 1.09 : 1)
+                .animation(Motion.press, value: stage.pop)
                 Text(review.count == 1 ? "1 pagamento" : "\(review.count) pagamenti")
                     .font(AppFont.sans(13))
                     .foregroundStyle(Theme.mut)
             }
             .frame(width: 140)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Speso \(Money.string(Double(review.spentCents))), \(review.count) pagamenti")
         }
         .frame(width: 260, height: 260)
+        .contentShape(Circle())
+        .onTapGesture { onTapRing() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Speso \(Money.string(Double(review.spentCents))), \(review.count) pagamenti")
     }
 
     // MARK: Chips
 
+    /// Each chip lands together with its piece of the ring.
     private var chips: some View {
         CenteredFlow(spacing: Space.s1) {
-            ForEach(review.segments) { segment in
-                Text("\(segment.name) € \((Double(segment.cents) / 100).rounded().formatted(.number.precision(.fractionLength(0))))")
+            ForEach(Array(review.segments.enumerated()), id: \.element.id) { pair in
+                let landed = stage.landed > pair.offset
+                Text("\(pair.element.name) € \((Double(pair.element.cents) / 100).rounded().formatted(.number.precision(.fractionLength(0))))")
                     .font(AppFont.sans(13, .semibold))
                     .foregroundStyle(Color(hex: 0x2B2620))
                     .padding(.horizontal, 12)
                     .padding(.vertical, Space.s0)
-                    .background(segment.color, in: Capsule())
+                    .background(pair.element.color, in: Capsule())
+                    .scaleEffect(landed ? 1 : 0.4)
+                    .offset(y: landed ? 0 : -30)
+                    .opacity(landed ? 1 : 0)
+                    .animation(Motion.bounce?.delay(landed ? 0.14 : 0), value: landed)
             }
         }
-        .popIn(delay: 0.4)
+    }
+
+    // MARK: I tuoi abbonamenti
+
+    private func sectionTitle(_ text: String, trailing: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text)
+                .serif(22)
+                .foregroundStyle(Theme.ink)
+            Spacer(minLength: Space.s1)
+            if let trailing {
+                Text(trailing)
+                    .serif(17)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+            }
+        }
+        .padding(.top, Space.s4)
+        .padding(.bottom, Space.s1)
+    }
+
+    private var subscriptionList: some View {
+        let top = max(1, review.lines.first?.cents ?? 1)
+        return VStack(spacing: 0) {
+            reveal { on in
+                sectionTitle("I tuoi abbonamenti", trailing: Money.string(Double(review.spentCents)))
+                    .modifier(RiseIn(shown: on))
+            }
+            ForEach(review.lines) { line in
+                reveal { on in
+                    subscriptionRow(line, share: CGFloat(line.cents) / CGFloat(top), on: on)
+                }
+            }
+        }
+    }
+
+    private func subscriptionRow(_ line: YearReview.Line, share: CGFloat, on: Bool) -> some View {
+        HStack(alignment: .top, spacing: Space.s2) {
+            Image(systemName: line.symbol)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(line.ink)
+                .frame(width: 40, height: 40)
+                .background(line.color.opacity(0.7), in: Circle())
+            VStack(alignment: .leading, spacing: Space.s1) {
+                HStack(spacing: Space.s1) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(line.name)
+                            .serif(17)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Text(line.count == 1 ? "1 pagamento" : "\(line.count) pagamenti")
+                            .font(AppFont.sans(13))
+                            .foregroundStyle(Theme.mut)
+                    }
+                    Spacer(minLength: Space.s1)
+                    Text(Money.string(Double(line.cents)))
+                        .serif(17)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                }
+                GeometryReader { geo in
+                    RoundedRectangle(cornerRadius: Radius.bar, style: .continuous)
+                        .fill(line.color)
+                        .frame(width: max(6, geo.size.width * share))
+                        .scaleEffect(x: on ? 1 : 0.001, y: 1, anchor: .leading)
+                        .animation(Motion.glide?.delay(0.12), value: on)
+                }
+                .frame(height: 6)
+            }
+        }
+        .padding(.vertical, Space.s2)
+        .overlay(alignment: .top) { Hairline() }
+        .modifier(RiseIn(shown: on))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Tiles
 
+    /// One half-width tile; tiles with nothing to say are never made.
+    private struct Tile: Identifiable {
+        let id: String
+        let value: String
+        let caption: String
+    }
+
+    private var countTiles: [Tile] {
+        var out: [Tile] = []
+        if review.raisedCount > 0 {
+            out.append(Tile(id: "Prezzi aumentati", value: "\(review.raisedCount)",
+                            caption: "+\(Money.string(review.raisedYearlyCents)) all’anno"))
+        }
+        if review.trialsEnded > 0 {
+            out.append(Tile(id: "Prove finite", value: "\(review.trialsEnded)", caption: "senza pagare nulla"))
+        }
+        return out
+    }
+
+    private var costTiles: [Tile] {
+        var out: [Tile] = []
+        if let day = review.perDayCents {
+            out.append(Tile(id: "Al giorno", value: Money.string(day), caption: "in media"))
+        }
+        if let next = review.nextYearCents {
+            out.append(Tile(id: "Nel \(String(review.year + 1))", value: Money.string(next),
+                            caption: "con gli abbonamenti di oggi"))
+        }
+        return out
+    }
+
     private var tiles: some View {
         VStack(spacing: Space.s1) {
-            tile("Mese più caro",
-                 review.topMonth.map { Money.string(Double(review.monthTotals[$0])) } ?? "—",
-                 review.topMonth.map { YearReview.monthName($0, year: review.year) } ?? "",
-                 dot: nil, chart: true)
-                .popIn(delay: 0.5)
-            HStack(spacing: Space.s1) {
-                tile("Abbonamento più caro",
-                     review.topSub?.name ?? "—",
-                     review.topSub.map { "\(Money.string($0.yearlyCents)) all’anno" } ?? "",
-                     dot: review.topSub?.color)
-                    .popIn(delay: 0.57)
-                tile("Prezzi aumentati",
-                     "\(review.raisedCount)",
-                     review.raisedCount == 0 ? "nessun aumento" : "+\(Money.string(review.raisedYearlyCents)) all’anno",
-                     dot: nil)
-                    .popIn(delay: 0.64)
+            if let month = review.topMonth {
+                reveal { on in
+                    tile("Mese più caro", caption: YearReview.monthName(month, year: review.year), chart: on) {
+                        Text(Money.string(Double(review.monthTotals[month]))).serif(28)
+                    }
+                    .modifier(RiseIn(shown: on))
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Space.s1) {
-                tile("Risparmiato",
-                     Money.string(review.savedYearlyCents),
-                     review.stoppedCount == 0 ? "nessuno interrotto"
-                        : "all’anno · \(review.stoppedCount) \(review.stoppedCount == 1 ? "interrotto" : "interrotti")",
-                     dot: nil)
-                    .popIn(delay: 0.71)
-                tile("Prove finite",
-                     "\(review.trialsEnded)",
-                     "senza pagare nulla",
-                     dot: nil)
-                    .popIn(delay: 0.78)
+            tileRow(countTiles)
+            if let cost = review.monthlyCost {
+                reveal { on in
+                    tile("Costo mensile", caption: review.isRunning ? "da gennaio a oggi" : "da gennaio a dicembre") {
+                        HStack(spacing: Space.s1) {
+                            Text(Money.string(cost.from)).serif(28)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Theme.mut)
+                                .accessibilityLabel("diventato")
+                            Text(Money.string(cost.to)).serif(28)
+                        }
+                    }
+                    .modifier(RiseIn(shown: on))
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            tile("Aggiunti · interrotti",
-                 "\(review.added) · \(review.stoppedCount)",
-                 "nel \(String(review.year))",
-                 dot: nil)
-                .popIn(delay: 0.85)
+            tileRow(costTiles)
         }
     }
 
-    private func tile(_ label: String, _ value: String, _ caption: String, dot: Color?, chart: Bool = false) -> some View {
+    /// Two tiles side by side, or a single wide one.
+    @ViewBuilder
+    private func tileRow(_ items: [Tile]) -> some View {
+        if !items.isEmpty {
+            reveal { on in
+                HStack(spacing: Space.s1) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { pair in
+                        tile(pair.element.id, caption: pair.element.caption) {
+                            Text(pair.element.value).serif(28)
+                        }
+                        .modifier(RiseIn(shown: on, delay: 0.07 * Double(pair.offset)))
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// `chart` nil = no chart; otherwise whether its bars have grown.
+    private func tile<Value: View>(_ label: String, caption: String, chart: Bool? = nil,
+                                   @ViewBuilder value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: Space.s0) {
             Text(label)
                 .font(AppFont.sans(13))
                 .foregroundStyle(Theme.mut)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text(value)
-                .serif(28)
+            value()
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-            if !caption.isEmpty {
-                HStack(spacing: 6) {
-                    if let dot {
-                        Circle().fill(dot).frame(width: 8, height: 8)
-                    }
-                    Text(caption)
-                        .font(AppFont.sans(13))
-                        .foregroundStyle(Theme.mut)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            if chart {
-                miniChart
+            Text(caption)
+                .font(AppFont.sans(13))
+                .foregroundStyle(Theme.mut)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let chart {
+                miniChart(grown: chart)
                     .padding(.top, Space.s1)
             }
         }
         .padding(Space.s2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.tag, in: RoundedRectangle(cornerRadius: Radius.square, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     /// The 12 months, stacked in the colours of what was paid; a short stub for a month with nothing.
-    private var miniChart: some View {
+    private func miniChart(grown: Bool) -> some View {
         let top = max(1, review.monthTotals.max() ?? 1)
         let height: CGFloat = 56
         return HStack(alignment: .bottom, spacing: Space.s0) {
@@ -223,10 +535,49 @@ struct YearReviewView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottom)
+                .scaleEffect(x: 1, y: grown ? 1 : 0.001, anchor: .bottom)
+                .animation(Motion.bounce?.delay(0.045 * Double(index)), value: grown)
             }
         }
         .frame(height: height)
         .accessibilityHidden(true)
+    }
+
+    // MARK: I momenti dell'anno
+
+    private var momentsList: some View {
+        VStack(spacing: 0) {
+            reveal { on in
+                sectionTitle("I momenti dell’anno")
+                    .modifier(RiseIn(shown: on))
+            }
+            ForEach(review.moments) { moment in
+                reveal { on in
+                    HStack(spacing: Space.s2) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(moment.id)
+                                .serif(17)
+                                .foregroundStyle(Theme.ink)
+                            Text(moment.detail)
+                                .font(AppFont.sans(13))
+                                .foregroundStyle(Theme.mut)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: Space.s1)
+                        Text(moment.value)
+                            .serif(22)
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .padding(.vertical, Space.s2)
+                    .overlay(alignment: .top) { Hairline() }
+                    .modifier(RiseIn(shown: on))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 }
 
@@ -354,6 +705,24 @@ struct YearReview {
         let cents: Int
     }
 
+    /// One subscription and what it cost this year.
+    struct Line: Identifiable {
+        let id: Int
+        let name: String
+        let symbol: String
+        let color: Color
+        let ink: Color
+        let cents: Int
+        let count: Int
+    }
+
+    /// One row of "I momenti dell'anno"; `id` is its title.
+    struct Moment: Identifiable {
+        let id: String
+        let detail: String
+        let value: String
+    }
+
     let year: Int
     var spentCents = 0
     var count = 0
@@ -362,13 +731,18 @@ struct YearReview {
     var months: [[MonthPiece]] = Array(repeating: [], count: 12)
     var monthTotals: [Int] = Array(repeating: 0, count: 12)
     var topMonth: Int?
-    var topSub: (name: String, color: Color, yearlyCents: Double)?
+    /// What each subscription cost, the most expensive first.
+    var lines: [Line] = []
+    var moments: [Moment] = []
     var raisedCount = 0
     var raisedYearlyCents: Double = 0
-    var savedYearlyCents: Double = 0
-    var stoppedCount = 0
     var trialsEnded = 0
-    var added = 0
+    /// Average cost of one day (see `averagePerDay`).
+    var perDayCents: Double?
+    /// What the subscriptions active today cost in a year. Only for the year just ended or still running.
+    var nextYearCents: Double?
+    /// Monthly cost in January and at the end, when it changed. Only for a year tracked since January.
+    var monthlyCost: (from: Double, to: Double)?
 
     /// The year to look back at today: this year in December, last year in January, otherwise none.
     static func reviewYear(today: Date = Date.now, calendar: Calendar = .current) -> Int? {
@@ -453,11 +827,21 @@ struct YearReview {
             topMonth = best
         }
 
-        // The priciest subscription (per year) among those paid this year.
-        let paidSubs = subscriptions.filter { sub in sub.payments.contains { $0.isPaid && inYear($0.dueDate) } }
-        if let top = paidSubs.max(by: { $0.yearlyCents < $1.yearlyCents }) {
-            topSub = (top.name, top.tint, top.yearlyCents)
+        // Subscription by subscription.
+        struct Paid { let sub: Subscription; let payments: [Payment]; let cents: Int; let first: Date }
+        let bySub: [Paid] = subscriptions.compactMap { sub in
+            let list = sub.payments.filter { $0.isPaid && inYear($0.dueDate) }
+            guard let first = list.map(\.dueDate).min() else { return nil }
+            return Paid(sub: sub, payments: list, cents: list.reduce(0) { $0 + $1.amountCents }, first: first)
         }
+        lines = bySub
+            .filter { $0.cents > 0 }
+            .sorted { $0.cents != $1.cents ? $0.cents > $1.cents : $0.sub.name < $1.sub.name }
+            .enumerated()
+            .map { index, item in
+                Line(id: index, name: item.sub.name, symbol: item.sub.category?.symbol ?? "square.stack",
+                     color: item.sub.tint, ink: item.sub.tintInk, cents: item.cents, count: item.payments.count)
+            }
 
         // Prices that went up this year (between two confirmed payments).
         for sub in subscriptions {
@@ -475,17 +859,141 @@ struct YearReview {
             if raised { raisedCount += 1 }
         }
 
-        // Interrupted by hand this year: what they would have cost per year.
-        let stopped = subscriptions.filter { inYear($0.endedAt) && !$0.hasPlannedEnd }
-        stoppedCount = stopped.count
-        savedYearlyCents = stopped.reduce(0) { $0 + $1.yearlyCents }
-
         // Free trials that simply ended this year.
         trialsEnded = subscriptions.filter { $0.isTrialFinished && inYear($0.trialEndDate) }.count
 
-        // Added this year: its first payment (or the day it was added, if it has none) falls in the year.
-        added = subscriptions.filter { sub in
-            inYear(sub.payments.map(\.dueDate).min() ?? sub.createdAt)
-        }.count
+        // What the subscriptions going on today cost in a year: the same ones, and the same figure, as on Home.
+        let now = Date.now
+        let current = subscriptions.filter {
+            $0.isActive && !$0.isInTrialNow && !$0.hasPlannedEnd
+        }
+        let thisYear = calendar.component(.year, from: now)
+        if year == thisYear || year == YearReview.reviewYear(today: now, calendar: calendar) {
+            let next = current.reduce(0.0) { $0 + $1.yearlyCents }
+            if next > 0 { nextYearCents = next }
+        }
+
+        let allPaid = payments.filter { $0.isPaid && $0.subscription != nil }
+        let firstEver = allPaid.map(\.dueDate).min()
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        if let firstEver {
+            perDayCents = YearReview.averagePerDay(from: max(start, calendar.startOfDay(for: firstEver)),
+                                                   to: min(end, tomorrow), subscriptions: subscriptions,
+                                                   calendar: calendar)
+        }
+
+        // The last month that is over (0 = January): in a running year the current month does not count yet.
+        let lastMonth = tomorrow >= end ? 11 : calendar.component(.month, from: tomorrow) - 2
+
+        // Monthly cost, January against now (or December).
+        if let firstEver, let february = calendar.date(byAdding: .month, value: 1, to: start),
+           firstEver < february, lastMonth >= 2 {
+            let from = YearReview.monthlyCost(at: february.addingTimeInterval(-1), subscriptions: subscriptions)
+            let to = year == thisYear ? current.reduce(0.0) { $0 + $1.monthlyCents }
+                : YearReview.monthlyCost(at: end.addingTimeInterval(-1), subscriptions: subscriptions)
+            if from > 0, to > 0, abs(from - to) >= 1 { monthlyCost = (from, to) }
+        }
+
+        // I momenti dell'anno.
+        var weekCalendar = calendar
+        weekCalendar.firstWeekday = 2
+        var weeks: [Date: Int] = [:]
+        for payment in paid {
+            if let week = weekCalendar.dateInterval(of: .weekOfYear, for: payment.dueDate) {
+                weeks[week.start, default: 0] += payment.amountCents
+            }
+        }
+        // On a tie the earlier one wins, so the answer never changes from one opening to the next.
+        if count > 1, let week = weeks.min(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }) {
+            let sunday = calendar.date(byAdding: .day, value: 6, to: week.key) ?? week.key
+            let lastDay = calendar.date(byAdding: .day, value: -1, to: end) ?? end
+            moments.append(Moment(id: "Settimana più cara",
+                                  detail: YearReview.span(max(week.key, start), min(sunday, lastDay), calendar),
+                                  value: Money.string(Double(week.value))))
+        }
+        if let loyal = bySub.min(by: {
+            $0.payments.count != $1.payments.count ? $0.payments.count > $1.payments.count : $0.first < $1.first
+        }), loyal.payments.count > 1 {
+            moments.append(Moment(id: "Il più fedele", detail: loyal.sub.name,
+                                  value: "\(loyal.payments.count) pagamenti"))
+        }
+        // The month tracking started in is not a whole month, so it does not count.
+        let firstWhole = firstMonth > 0 ? firstMonth + 1 : 0
+        if lastMonth - firstWhole >= 2,
+           let light = (firstWhole...lastMonth).min(by: { monthTotals[$0] < monthTotals[$1] }) {
+            moments.append(Moment(id: "Mese più leggero", detail: YearReview.monthName(light, year: year),
+                                  value: Money.string(Double(monthTotals[light]))))
+        }
+        // The longest run of days between two charges.
+        let days = Set(paid.map { calendar.startOfDay(for: $0.dueDate) }).sorted()
+        var quiet: (days: Int, from: Date, to: Date)?
+        for (before, after) in zip(days, days.dropFirst()) {
+            let free = (calendar.dateComponents([.day], from: before, to: after).day ?? 0) - 1
+            if free > (quiet?.days ?? 1),
+               let from = calendar.date(byAdding: .day, value: 1, to: before),
+               let to = calendar.date(byAdding: .day, value: -1, to: after) {
+                quiet = (free, from, to)
+            }
+        }
+        if let quiet {
+            moments.append(Moment(id: "Più giorni senza addebiti",
+                                  detail: YearReview.span(quiet.from, quiet.to, calendar),
+                                  value: "\(quiet.days) giorni"))
+        }
+    }
+
+    /// Average cost of one day between two dates. Every payment is spread over the days it pays for (a yearly one
+    /// over a year), so a big yearly payment does not weigh all on the few weeks tracked so far. Nil under a week.
+    private static func averagePerDay(from: Date, to: Date, subscriptions: [Subscription], calendar: Calendar) -> Double? {
+        func days(_ a: Date, _ b: Date) -> Int { calendar.dateComponents([.day], from: a, to: b).day ?? 0 }
+        let length = days(from, to)
+        guard length >= 7 else { return nil }
+        var total = 0.0
+        for sub in subscriptions {
+            let list = sub.payments.filter { $0.isPaid }.sorted { $0.dueDate < $1.dueDate }
+            for (index, payment) in list.enumerated() {
+                let begins = calendar.startOfDay(for: payment.dueDate)
+                guard var ends = calendar.date(byAdding: sub.cycleUnit.calendarComponent,
+                                               value: max(1, sub.cycleEvery), to: begins) else { continue }
+                // Renewed earlier than expected (restarted): the new payment takes over from its own day.
+                if index + 1 < list.count {
+                    let next = calendar.startOfDay(for: list[index + 1].dueDate)
+                    if next > begins { ends = min(ends, next) }
+                }
+                let covered = days(max(begins, from), min(ends, to))
+                let whole = days(begins, ends)
+                if covered > 0, whole > 0 {
+                    total += Double(payment.amountCents) * Double(covered) / Double(whole)
+                }
+            }
+        }
+        return total > 0 ? total / Double(length) : nil
+    }
+
+    /// What the subscriptions going on at that moment cost per month, at the price paid then.
+    private static func monthlyCost(at date: Date, subscriptions: [Subscription]) -> Double {
+        subscriptions.reduce(0.0) { sum, sub in
+            guard !sub.hasPlannedEnd else { return sum }
+            let history = sub.payments.filter { $0.isPaid }.sorted { $0.dueDate < $1.dueDate }
+            let began = min(sub.createdAt, history.first?.dueDate ?? sub.createdAt)
+            guard began <= date else { return sum }
+            if let ended = sub.endedAt, ended <= date { return sum }
+            if sub.isTrial, let trialEnd = sub.trialEndDate, trialEnd >= date { return sum }
+            let price = history.last { $0.dueDate <= date }?.amountCents ?? history.first?.amountCents ?? sub.amountCents
+            return sum + Double(price) / (Double(max(1, sub.cycleEvery)) * sub.cycleUnit.monthsPerUnit)
+        }
+    }
+
+    /// "6–27 agosto", or "29 nov – 12 dic" across two months.
+    private static func span(_ from: Date, _ to: Date, _ calendar: Calendar) -> String {
+        if calendar.isDate(from, equalTo: to, toGranularity: .month) {
+            let month = to.formatted(.dateTime.month(.wide))
+            let first = calendar.component(.day, from: from), last = calendar.component(.day, from: to)
+            return first == last ? "\(first) \(month)" : "\(first)–\(last) \(month)"
+        }
+        func short(_ date: Date) -> String {
+            date.formatted(.dateTime.day().month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        }
+        return "\(short(from)) – \(short(to))"
     }
 }
